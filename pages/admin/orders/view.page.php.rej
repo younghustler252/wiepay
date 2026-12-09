@@ -1,0 +1,309 @@
+--- pages/admin/orders/view.page.php	2026-10-28 08:21:17.082759361 +0100
++++ pages/admin/orders/view.page.php	2026-10-28 16:27:28.513409805 +0100
+@@ -17,92 +17,90 @@
+ $fulfillmentStatuses = $fulfillmentStatuses ?? [];
+ $assigneeTypes = $assigneeTypes ?? [];
+ ?>
+-<p class="muted text-sm mb-6">
+-    <a class="text-primary hover:underline" href="<?php echo url('/admin/orders'); ?>">
+-        <i class="fas fa-chevron-left text-xs"></i> Back to orders
+-    </a>
+-</p>
+-
+-<h1 class="text-2xl font-semibold mb-2">Order <?php echo htmlspecialchars($order['reference']); ?></h1>
+-<p class="mb-6 flex flex-wrap items-center gap-3">
+-    <span class="pill <?php echo htmlspecialchars($order['status']); ?>">
+-        <?php echo htmlspecialchars($order['payment_label']); ?>
+-    </span>
+-    <span class="pill <?php echo htmlspecialchars($order['fulfillment_status']); ?>">
+-        <?php echo htmlspecialchars($order['fulfillment_label']); ?>
+-    </span>
+-    <span class="muted text-sm">
+-        placed <?php echo htmlspecialchars($order['created_at']); ?>
+-        &middot; <?php echo htmlspecialchars($order['payment_method']); ?>
+-        &middot; <?php echo htmlspecialchars($order['channel'] ?? 'online'); ?>
+-    </span>
+-</p>
+-
+-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
+-
+-    <div class="card">
+-        <h2 class="text-lg font-semibold mb-4">Customer</h2>
+-        <div class="card-flush overflow-x-auto">
+-            <table class="table min-w-full">
+-                <tbody>
+-                    <tr><th class="w-40">Name</th><td><?php echo htmlspecialchars($order['name']); ?></td></tr>
+-                    <tr><th class="w-40">Email</th><td><?php echo htmlspecialchars($order['email']); ?></td></tr>
+-                    <tr><th class="w-40">Phone</th><td><?php echo htmlspecialchars($order['phone'] ?: '—'); ?></td></tr>
+-                    <tr><th class="w-40">Address</th><td><?php echo htmlspecialchars($order['address']); ?></td></tr>
+-                    <tr><th class="w-40">Total</th><td><?php echo format_money((float) $order['total']); ?></td></tr>
+-                </tbody>
+-            </table>
+-        </div>
++<?php $shortRef = strtoupper(substr((string) $order['reference'], -8)); ?>
++<?php load_template('components/page_header', [
++    'title' => 'Order ' . $shortRef,
++    'subtitle' => 'Placed ' . date('j M Y, g:ia', strtotime($order['created_at'])) . ' · ' . $order['payment_method'] . ' · ' . ($order['channel'] ?? 'online'),
++    'back_href' => url('/admin/orders'),
++    'back_label' => 'Orders',
++], ''); ?>
++
++<div class="-mt-2 mb-6 flex flex-wrap items-center gap-2">
++    <span class="pill <?php echo htmlspecialchars($order['status']); ?>"><?php echo htmlspecialchars($order['payment_label']); ?></span>
++    <span class="pill <?php echo htmlspecialchars($order['fulfillment_status']); ?>"><?php echo htmlspecialchars($order['fulfillment_label']); ?></span>
++    <span class="font-mono text-xs text-muted-foreground break-all"><?php echo htmlspecialchars($order['reference']); ?></span>
++</div>
+ 
+-        <h3 class="text-base font-semibold mt-6 mb-2">Items</h3>
+-        <div class="card-flush overflow-x-auto">
+-            <table class="table min-w-full">
+-                <thead>
+-                    <tr>
+-                        <th>Item</th>
+-                        <th>Qty</th>
+-                        <th>Price</th>
+-                    </tr>
+-                </thead>
+-                <tbody>
+-                    <?php foreach ($items as $item): ?>
+-                        <tr>
+-                            <td><?php echo htmlspecialchars($item['name']); ?></td>
+-                            <td><?php echo (int) $item['quantity']; ?></td>
+-                            <td><?php echo format_money((float) $item['price']); ?></td>
+-                        </tr>
+-                    <?php endforeach; ?>
+-                </tbody>
+-            </table>
+-        </div>
++<div class="mb-8 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-6">
++
++    <div class="space-y-5">
++        <section class="card">
++            <h2 class="mb-4 text-base font-bold">Items</h2>
++            <ul class="m-0 list-none divide-y p-0">
++                <?php foreach ($items as $item): ?>
++                    <li class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
++                        <span class="min-w-0">
++                            <span class="block truncate font-semibold"><?php echo htmlspecialchars($item['name']); ?></span>
++                            <span class="text-xs text-muted-foreground"><?php echo (int) $item['quantity']; ?> &times; <?php echo format_money((float) $item['price']); ?></span>
++                        </span>
++                        <span class="shrink-0 font-semibold"><?php echo format_money((float) $item['price'] * (int) $item['quantity']); ?></span>
++                    </li>
++                <?php endforeach; ?>
++            </ul>
++            <div class="mt-4 flex items-center justify-between border-t pt-4">
++                <span class="text-sm text-muted-foreground">Total</span>
++                <span class="text-lg font-extrabold tracking-tight"><?php echo format_money((float) $order['total']); ?></span>
++            </div>
++        </section>
++
++        <section class="card">
++            <h2 class="mb-4 text-base font-bold">Customer</h2>
++            <dl class="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
++                <dt class="text-muted-foreground">Name</dt><dd class="m-0 font-semibold"><?php echo htmlspecialchars($order['name']); ?></dd>
++                <dt class="text-muted-foreground">Email</dt><dd class="m-0 break-all"><a href="mailto:<?php echo htmlspecialchars($order['email']); ?>"><?php echo htmlspecialchars($order['email']); ?></a></dd>
++                <dt class="text-muted-foreground">Phone</dt><dd class="m-0"><?php echo htmlspecialchars($order['phone'] ?: '—'); ?></dd>
++                <dt class="text-muted-foreground">Address</dt><dd class="m-0"><?php echo nl2br(htmlspecialchars($order['address'])); ?></dd>
++            </dl>
++        </section>
+     </div>
+ 
+-    <div>
+-        <div class="card mb-6">
+-            <h2 class="text-lg font-semibold mb-1">Current assignees</h2>
+-            <p class="muted text-sm mb-4">
+-                Agent packs the order; dispatcher handles delivery. Either can be cleared.
+-            </p>
+-            <p class="text-sm mb-1">
+-                <strong>Agent:</strong>
+-                <?php echo htmlspecialchars($order['agent_name'] ?? 'Unassigned'); ?>
+-                <?php if (!empty($order['agent_email'])): ?>
+-                    <span class="muted">(<?php echo htmlspecialchars($order['agent_email']); ?>)</span>
+-                <?php endif; ?>
+-            </p>
+-            <p class="text-sm mb-4">
+-                <strong>Dispatcher:</strong>
+-                <?php echo htmlspecialchars($order['dispatcher_name'] ?? 'Unassigned'); ?>
+-                <?php if (!empty($order['dispatcher_email'])): ?>
+-                    <span class="muted">(<?php echo htmlspecialchars($order['dispatcher_email']); ?>)</span>
+-                <?php endif; ?>
+-            </p>
++    <div class="space-y-5">
++        <?php if ($canManage): ?>
++            <section class="card">
++                <h2 class="mb-4 text-base font-bold">Fulfilment</h2>
++                <form class="flex flex-col gap-3 sm:flex-row sm:items-end" method="POST" action="<?php echo url('/admin/orders/fulfillment'); ?>">
++                    <?php csrf_field(); ?>
++                    <input type="hidden" name="id" value="<?php echo (int) $order['id']; ?>">
++                    <div class="field mb-0 flex-1">
++                        <label class="label" for="fulfillment_status">Status</label>
++                        <select class="input" id="fulfillment_status" name="fulfillment_status">
++                            <?php foreach ($fulfillmentStatuses as $key => $label): ?>
++                                <option value="<?php echo htmlspecialchars($key); ?>" <?php echo ($order['fulfillment_status'] ?? '') === $key ? 'selected' : ''; ?>>
++                                    <?php echo htmlspecialchars($label); ?>
++                                </option>
++                            <?php endforeach; ?>
++                        </select>
++                    </div>
++                    <button class="btn btn-accent" type="submit">Update</button>
++                </form>
++            </section>
++        <?php endif; ?>
++
++        <section class="card">
++            <h2 class="mb-1 text-base font-bold">Assignment</h2>
++            <p class="muted mb-4 text-sm">The agent packs the order; the dispatcher delivers it.</p>
++            <dl class="m-0 mb-4 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
++                <dt class="text-muted-foreground">Agent</dt>
++                <dd class="m-0 font-semibold"><?php echo htmlspecialchars($order['agent_name'] ?? 'Unassigned'); ?></dd>
++                <dt class="text-muted-foreground">Dispatcher</dt>
++                <dd class="m-0 font-semibold"><?php echo htmlspecialchars($order['dispatcher_name'] ?? 'Unassigned'); ?></dd>
++            </dl>
+             <?php if (!empty($order['assigned_at'])): ?>
+-                <p class="muted text-xs mb-4">Last assignment <?php echo htmlspecialchars($order['assigned_at']); ?></p>
++                <p class="muted mb-4 text-xs">Last assignment <?php echo htmlspecialchars($order['assigned_at']); ?></p>
+             <?php endif; ?>
+ 
+             <?php if ($canAssign): ?>
+-                <form method="POST" action="<?php echo url('/admin/orders/assign'); ?>">
++                <form method="POST" action="<?php echo url('/admin/orders/assign'); ?>" class="border-t pt-4">
+                     <?php csrf_field(); ?>
+                     <input type="hidden" name="id" value="<?php echo (int) $order['id']; ?>">
+ 
+@@ -111,16 +109,13 @@
+                         <select class="input" id="assigned_agent_id" name="assigned_agent_id">
+                             <option value="0">Unassigned</option>
+                             <?php foreach ($agents as $agent): ?>
+-                                <option value="<?php echo (int) $agent['id']; ?>"
+-                                    <?php echo (int) ($order['assigned_agent_id'] ?? 0) === (int) $agent['id'] ? 'selected' : ''; ?>>
++                                <option value="<?php echo (int) $agent['id']; ?>" <?php echo (int) ($order['assigned_agent_id'] ?? 0) === (int) $agent['id'] ? 'selected' : ''; ?>>
+                                     <?php echo htmlspecialchars($agent['name'] . ' · ' . $agent['email']); ?>
+                                 </option>
+                             <?php endforeach; ?>
+                         </select>
+                         <?php if (empty($agents)): ?>
+-                            <p class="muted text-xs mt-1 mb-0">
+-                                No agent users yet. Create one at People and assign the Agent role.
+-                            </p>
++                            <p class="muted mb-0 mt-1 text-xs">No agent users yet. Create one under People and give them the Agent role.</p>
+                         <?php endif; ?>
+                     </div>
+ 
+@@ -129,16 +124,13 @@
+                         <select class="input" id="assigned_dispatcher_id" name="assigned_dispatcher_id">
+                             <option value="0">Unassigned</option>
+                             <?php foreach ($dispatchers as $dispatcher): ?>
+-                                <option value="<?php echo (int) $dispatcher['id']; ?>"
+-                                    <?php echo (int) ($order['assigned_dispatcher_id'] ?? 0) === (int) $dispatcher['id'] ? 'selected' : ''; ?>>
++                                <option value="<?php echo (int) $dispatcher['id']; ?>" <?php echo (int) ($order['assigned_dispatcher_id'] ?? 0) === (int) $dispatcher['id'] ? 'selected' : ''; ?>>
+                                     <?php echo htmlspecialchars($dispatcher['name'] . ' · ' . $dispatcher['email']); ?>
+                                 </option>
+                             <?php endforeach; ?>
+                         </select>
+                         <?php if (empty($dispatchers)): ?>
+-                            <p class="muted text-xs mt-1 mb-0">
+-                                No dispatcher users yet. Create one at People and assign the Dispatcher role.
+-                            </p>
++                            <p class="muted mb-0 mt-1 text-xs">No dispatcher users yet. Create one under People and give them the Dispatcher role.</p>
+                         <?php endif; ?>
+                     </div>
+ 
+@@ -147,80 +139,49 @@
+                         <input class="input" id="note" type="text" name="note" placeholder="Morning van run">
+                     </div>
+ 
+-                    <button class="btn" type="submit">Save assignment</button>
++                    <button class="btn btn-block sm:w-auto" type="submit">Save assignment</button>
+                 </form>
+             <?php endif; ?>
+-        </div>
++        </section>
+ 
+-        <?php if ($canManage): ?>
+-            <div class="card mb-6">
+-                <h2 class="text-lg font-semibold mb-3">Fulfilment status</h2>
+-                <form method="POST" action="<?php echo url('/admin/orders/fulfillment'); ?>">
+-                    <?php csrf_field(); ?>
+-                    <input type="hidden" name="id" value="<?php echo (int) $order['id']; ?>">
+-                    <div class="field">
+-                        <label class="label" for="fulfillment_status">Status</label>
+-                        <select class="input" id="fulfillment_status" name="fulfillment_status">
+-                            <?php foreach ($fulfillmentStatuses as $key => $label): ?>
+-                                <option value="<?php echo htmlspecialchars($key); ?>"
+-                                    <?php echo ($order['fulfillment_status'] ?? '') === $key ? 'selected' : ''; ?>>
+-                                    <?php echo htmlspecialchars($label); ?>
+-                                </option>
+-                            <?php endforeach; ?>
+-                        </select>
+-                    </div>
+-                    <button class="btn" type="submit">Update fulfilment</button>
+-                </form>
+-            </div>
+-        <?php endif; ?>
+-
+-        <div class="card">
+-            <h2 class="text-lg font-semibold mb-3">Customer tracking preview</h2>
+-            <?php load_template('order_tracking', [
+-                'order' => $order,
+-                'timeline' => $timeline,
+-            ], ''); ?>
+-        </div>
++        <section class="card">
++            <h2 class="mb-3 text-base font-bold">What the customer sees</h2>
++            <?php load_template('order_tracking', ['order' => $order, 'timeline' => $timeline], ''); ?>
++        </section>
+     </div>
+ </div>
+ 
+-<div class="card">
+-    <h2 class="text-lg font-semibold mb-3">Assignment history</h2>
++<section>
++    <h2 class="mb-3 text-base font-bold">Assignment history</h2>
+     <?php if (empty($assignments)): ?>
+-        <p class="m-0 muted text-sm">No assignments recorded yet.</p>
++        <div class="card"><p class="m-0 text-sm text-muted-foreground">No assignments recorded yet.</p></div>
+     <?php else: ?>
+-        <div class="card-flush overflow-x-auto">
+-            <table class="table admin-table min-w-full">
++        <div class="table-wrap">
++            <table class="table admin-table rtable min-w-full md:min-w-[40rem]">
+                 <thead>
+-                    <tr>
+-                        <th>When</th>
+-                        <th>Role</th>
+-                        <th>Assignee</th>
+-                        <th>By</th>
+-                        <th>Note</th>
+-                    </tr>
++                    <tr><th>When</th><th>Role</th><th>Assignee</th><th>By</th><th>Note</th></tr>
+                 </thead>
+                 <tbody>
+                     <?php foreach ($assignments as $row): ?>
+                         <tr>
+-                            <td class="muted text-sm"><?php echo htmlspecialchars($row['created_at']); ?></td>
+-                            <td><?php echo htmlspecialchars($assigneeTypes[$row['assignee_type']] ?? $row['assignee_type']); ?></td>
+-                            <td>
++                            <td class="text-sm text-muted-foreground"><?php echo htmlspecialchars($row['created_at']); ?></td>
++                            <td data-label="Role"><?php echo htmlspecialchars($assigneeTypes[$row['assignee_type']] ?? $row['assignee_type']); ?></td>
++                            <td data-label="Assignee">
+                                 <?php if ($row['assignee_id'] === null): ?>
+                                     <span class="muted">Cleared</span>
+                                 <?php else: ?>
+                                     <?php echo htmlspecialchars($row['assignee_name'] ?? ('#' . $row['assignee_id'])); ?>
+                                 <?php endif; ?>
+                             </td>
+-                            <td class="muted text-sm"><?php echo htmlspecialchars($row['assigner_name'] ?? '—'); ?></td>
+-                            <td class="muted text-sm"><?php echo htmlspecialchars($row['note'] ?: '—'); ?></td>
++                            <td data-label="By" class="text-sm text-muted-foreground"><?php echo htmlspecialchars($row['assigner_name'] ?? '—'); ?></td>
++                            <td data-label="Note" class="text-sm text-muted-foreground"><?php echo htmlspecialchars($row['note'] ?: '—'); ?></td>
+                         </tr>
+                     <?php endforeach; ?>
+                 </tbody>
+             </table>
+         </div>
+     <?php endif; ?>
+-</div>
++</section>
+ 
+ <?php
+ admin_stop();

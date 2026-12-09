@@ -1,0 +1,20 @@
+/* Global styles for the eCommerce site */
+
+/* Reset some default margins */
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: #f8f9fa;
+}
+
+/* Remove Bootstrap-specific styles since Tailwind is now used */
+
+
+/* Admin table striping for better readability */
+.admin-table thead th {
+  background-color: #f9fafb;
+}
+
+.admin-table tbody tr:nth-child(even) {
+  background-color: #f3f4f6;
+}

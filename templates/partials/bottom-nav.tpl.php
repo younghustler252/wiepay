@@ -1,0 +1,24 @@
+<?php
+$tabs = [
+    ['label' => 'Home', 'icon' => 'fa-house', 'uri' => '/', 'on' => $homeActive],
+    ['label' => 'Shop', 'icon' => 'fa-store', 'uri' => '/products', 'on' => $onPath(['/products', '/product'])],
+    ['label' => 'Pay later', 'icon' => 'fa-wallet', 'uri' => '/bnpl', 'on' => $onPath(['/bnpl'])],
+    ['label' => 'Cart', 'icon' => 'fa-bag-shopping', 'uri' => $cart ? $cart['uri'] : '/cart', 'on' => $onPath(['/cart', '/checkout']), 'cart' => true],
+    ['label' => 'Account', 'icon' => 'fa-user', 'uri' => $loggedIn ? '/account' : '/login', 'on' => $onPath(['/account', '/wallet', '/order', '/login', '/register', '/verify'])],
+];
+?>
+<nav class="bottom-nav" aria-label="Mobile navigation">
+    <?php foreach ($tabs as $tab): ?>
+        <a href="<?php echo url($tab['uri']); ?>" class="<?php echo $tab['on'] ? 'active' : ''; ?>"
+           <?php echo $tab['on'] ? 'aria-current="page"' : ''; ?>
+           <?php echo !empty($tab['cart']) ? 'data-cart-link' : ''; ?>>
+            <i class="fas <?php echo $tab['icon']; ?>" aria-hidden="true"></i>
+            <span class="tab-label"><?php echo htmlspecialchars($tab['label']); ?></span>
+            <?php if (!empty($tab['cart'])): ?>
+                <?php $badge = $cart ? $cart['badge'] : ''; ?>
+                <span data-cart-badge
+                      class="absolute left-1/2 top-1 ml-1.5 h-4 min-w-4 rounded-full bg-brand-orange px-1 text-center text-[10px] font-bold leading-4 text-brand-orange-foreground ring-2 ring-surface<?php echo $badge === '' ? ' hidden' : ''; ?>"><?php echo htmlspecialchars($badge !== '' ? $badge : '0'); ?></span>
+            <?php endif; ?>
+        </a>
+    <?php endforeach; ?>
+</nav>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - MyShop</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    // Extend Tailwind theme with primary and secondary colors
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4f46e5',
+            secondary: '#ec4899'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+  <!-- Admin Navbar -->
+  <nav class="bg-gray-800 text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
+      <a href="#" class="font-bold text-lg">Admin Panel</a>
+      <a href="index.html" class="text-sm hover:underline">Back to Store</a>
+    </div>
+  </nav>
+
+  <div class="flex flex-grow overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="hidden md:block w-60 bg-white border-r border-gray-200">
+      <nav class="mt-6">
+        <a href="admin_dashboard.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100 font-medium">Dashboard</a>
+        <a href="admin_products.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Products</a>
+        <a href="admin_categories.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Categories</a>
+        <a href="#" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Orders</a>
+        <a href="#" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Users</a>
+      </nav>
+    </aside>
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto p-6">
+      <h1 class="text-2xl font-semibold mb-6">Dashboard</h1>
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+        <div class="bg-primary text-white p-6 rounded-lg shadow">
+          <h5 class="text-sm uppercase tracking-wide">Total Products</h5>
+          <p class="text-3xl font-bold mt-2">120</p>
+        </div>
+        <div class="bg-green-500 text-white p-6 rounded-lg shadow">
+          <h5 class="text-sm uppercase tracking-wide">Total Orders</h5>
+          <p class="text-3xl font-bold mt-2">45</p>
+        </div>
+        <div class="bg-yellow-500 text-white p-6 rounded-lg shadow">
+          <h5 class="text-sm uppercase tracking-wide">Users</h5>
+          <p class="text-3xl font-bold mt-2">78</p>
+        </div>
+      </div>
+      <!-- Recent Orders Table -->
+      <h2 class="text-xl font-semibold mb-3">Recent Orders</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total (₦)</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200 text-sm">
+            <tr>
+              <td class="px-4 py-3">1</td>
+              <td class="px-4 py-3">John Doe</td>
+              <td class="px-4 py-3"><span class="inline-block px-2 py-1 text-xs font-semibold text-green-600 bg-green-100 rounded-full">Paid</span></td>
+              <td class="px-4 py-3">9,999</td>
+              <td class="px-4 py-3">2025-10-10</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3">2</td>
+              <td class="px-4 py-3">Mary Smith</td>
+              <td class="px-4 py-3"><span class="inline-block px-2 py-1 text-xs font-semibold text-yellow-600 bg-yellow-100 rounded-full">Pending</span></td>
+              <td class="px-4 py-3">4,999</td>
+              <td class="px-4 py-3">2025-10-09</td>
+            </tr>
+            <!-- Add more rows as needed -->
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Footer (optional) -->
+  <!-- Could include a small footer or be omitted for admin -->
+</body>
+</html>

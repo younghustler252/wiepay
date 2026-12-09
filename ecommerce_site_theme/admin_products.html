@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Products - Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4f46e5',
+            secondary: '#ec4899'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+  <!-- Admin Navbar -->
+  <nav class="bg-gray-800 text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
+      <a href="#" class="font-bold text-lg">Admin Panel</a>
+      <a href="index.html" class="text-sm hover:underline">Back to Store</a>
+    </div>
+  </nav>
+  <div class="flex flex-grow overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="hidden md:block w-60 bg-white border-r border-gray-200">
+      <nav class="mt-6">
+        <a href="admin_dashboard.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Dashboard</a>
+        <a href="admin_products.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100 font-medium">Products</a>
+        <a href="admin_categories.html" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Categories</a>
+        <a href="#" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Orders</a>
+        <a href="#" class="block py-2.5 px-4 text-gray-700 hover:bg-gray-100">Users</a>
+      </nav>
+    </aside>
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto p-6 space-y-10">
+      <h1 class="text-2xl font-semibold">Manage Products</h1>
+      <!-- Product List Table -->
+      <section>
+        <h2 class="text-lg font-semibold mb-3">Product List</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (₦)</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200 text-sm">
+              <tr>
+                <td class="px-4 py-3">1</td>
+                <td class="px-4 py-3">Phone Model X</td>
+                <td class="px-4 py-3">Electronics</td>
+                <td class="px-4 py-3">99,999</td>
+                <td class="px-4 py-3">15</td>
+                <td class="px-4 py-3"><span class="inline-block px-2 py-1 text-xs font-semibold text-green-600 bg-green-100 rounded-full">Active</span></td>
+                <td class="px-4 py-3 space-x-2">
+                  <button class="text-yellow-600 hover:text-yellow-800"><i class="fas fa-edit"></i></button>
+                  <button class="text-red-600 hover:text-red-800"><i class="fas fa-trash"></i></button>
+                </td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3">2</td>
+                <td class="px-4 py-3">Designer Handbag</td>
+                <td class="px-4 py-3">Fashion</td>
+                <td class="px-4 py-3">49,999</td>
+                <td class="px-4 py-3">8</td>
+                <td class="px-4 py-3"><span class="inline-block px-2 py-1 text-xs font-semibold text-green-600 bg-green-100 rounded-full">Active</span></td>
+                <td class="px-4 py-3 space-x-2">
+                  <button class="text-yellow-600 hover:text-yellow-800"><i class="fas fa-edit"></i></button>
+                  <button class="text-red-600 hover:text-red-800"><i class="fas fa-trash"></i></button>
+                </td>
+              </tr>
+              <!-- Additional rows can be added here -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <!-- Product Form -->
+      <section>
+        <h2 class="text-lg font-semibold mb-3">Add / Edit Product</h2>
+        <form class="space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label for="prodName" class="block text-sm font-medium text-gray-700 mb-1">Product Name</label>
+              <input type="text" id="prodName" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter product name">
+            </div>
+            <div>
+              <label for="prodSKU" class="block text-sm font-medium text-gray-700 mb-1">SKU</label>
+              <input type="text" id="prodSKU" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="SKU">
+            </div>
+            <div>
+              <label for="prodCategory" class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+              <select id="prodCategory" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
+                <option selected>Choose...</option>
+                <option value="1">Electronics</option>
+                <option value="2">Fashion</option>
+                <option value="3">Home &amp; Living</option>
+              </select>
+            </div>
+            <div>
+              <label for="prodPrice" class="block text-sm font-medium text-gray-700 mb-1">Price (₦)</label>
+              <input type="number" id="prodPrice" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div>
+              <label for="prodComparePrice" class="block text-sm font-medium text-gray-700 mb-1">Compare at Price (₦)</label>
+              <input type="number" id="prodComparePrice" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div>
+              <label for="prodStock" class="block text-sm font-medium text-gray-700 mb-1">Stock Quantity</label>
+              <input type="number" id="prodStock" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="0" min="0">
+            </div>
+            <div>
+              <label for="prodCurrency" class="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+              <input type="text" id="prodCurrency" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-gray-100" value="NGN" readonly>
+            </div>
+            <div>
+              <label for="prodStatus" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+              <select id="prodStatus" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
+                <option value="1" selected>Active</option>
+                <option value="0">Inactive</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="prodDescription" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <textarea id="prodDescription" rows="4" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Product description"></textarea>
+          </div>
+          <div>
+            <label for="prodImage" class="block text-sm font-medium text-gray-700 mb-1">Product Images</label>
+            <input type="file" id="prodImage" multiple class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
+          </div>
+          <button type="submit" class="bg-primary text-white px-4 py-2 rounded hover:bg-indigo-700 text-sm">Save Product</button>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+</body>
+</html>

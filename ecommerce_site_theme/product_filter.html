@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Filter - MyShop</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    // Extend Tailwind theme with custom colors
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4f46e5',
+            secondary: '#ec4899'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+  <!-- Navbar -->
+  <nav class="bg-white shadow sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        <!-- Logo and Categories -->
+        <div class="flex items-center">
+          <a href="index.html" class="font-bold text-xl text-primary">MyShop</a>
+          <!-- Categories Menu (hidden on small screens) -->
+          <div class="hidden md:flex md:items-center md:space-x-4 ml-10">
+            <a href="product_filter.html?category=electronics" class="text-gray-700 hover:text-primary text-sm font-medium">Electronics</a>
+            <a href="product_filter.html?category=fashion" class="text-gray-700 hover:text-primary text-sm font-medium">Fashion</a>
+            <a href="product_filter.html?category=home" class="text-gray-700 hover:text-primary text-sm font-medium">Home &amp; Living</a>
+          </div>
+        </div>
+        <!-- Search & Icons -->
+        <div class="flex items-center space-x-4">
+          <!-- Search -->
+          <div class="hidden lg:block relative">
+            <input type="text" class="border border-gray-300 rounded-full py-2 pl-4 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Search products...">
+            <button class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"><i class="fas fa-search"></i></button>
+          </div>
+          <!-- Auth Links -->
+          <a href="login.html" class="text-gray-600 hover:text-primary text-sm hidden sm:block">Login</a>
+          <a href="register.html" class="text-gray-600 hover:text-primary text-sm hidden sm:block">Register</a>
+          <a href="wishlist.html" class="text-gray-600 hover:text-primary text-lg"><i class="far fa-heart"></i></a>
+          <a href="cart.html" class="relative text-gray-600 hover:text-primary text-lg">
+            <i class="fas fa-shopping-cart"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  
+  <!-- Filter & Products Section -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow">
+    <div class="flex flex-col lg:flex-row gap-8">
+      <!-- Filters Sidebar -->
+      <aside class="w-full lg:w-1/4 bg-white rounded-lg shadow p-6 h-max">
+        <h3 class="text-xl font-semibold mb-4">Filters</h3>
+        <!-- Category Filter -->
+        <div class="mb-6">
+          <h4 class="font-medium mb-2">Category</h4>
+          <div class="space-y-2 text-sm">
+            <label class="flex items-center">
+              <input type="checkbox" class="mr-2 category-filter" value="electronics">
+              Electronics
+            </label>
+            <label class="flex items-center">
+              <input type="checkbox" class="mr-2 category-filter" value="fashion">
+              Fashion
+            </label>
+            <label class="flex items-center">
+              <input type="checkbox" class="mr-2 category-filter" value="home">
+              Home &amp; Living
+            </label>
+          </div>
+        </div>
+        <!-- Price Range Filter -->
+        <div class="mb-6">
+          <h4 class="font-medium mb-2">Price Range (₦)</h4>
+          <div class="flex items-center space-x-2">
+            <input type="number" id="min-price" class="border border-gray-300 rounded py-2 px-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Min">
+            <span>-</span>
+            <input type="number" id="max-price" class="border border-gray-300 rounded py-2 px-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Max">
+          </div>
+        </div>
+        <button onclick="applyFilters()" class="w-full bg-primary text-white py-2 rounded hover:bg-indigo-700 text-sm">Apply Filters</button>
+      </aside>
+      <!-- Products Grid -->
+      <section class="flex-1">
+        <h3 class="text-xl font-semibold mb-4">Products</h3>
+        <!--
+            Adjusted grid columns to provide more horizontal space for each product card. On
+            medium and large screens the grid uses three columns instead of four, which
+            widens the cards and improves the visual layout.
+        -->
+        <!--
+            Use two columns for product cards on medium and large screens to give each card
+            more horizontal space. The height of product images is increased for a more
+            substantial presentation.
+        -->
+        <!--
+          Each product card features a larger image container. We use higher‑resolution
+          stock placeholder images and increase their height to give the cards more
+          presence. The grid is kept at two columns on medium and larger screens to
+          provide ample horizontal space for each item.
+        -->
+        <div id="product-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+          <!-- Each product card has data attributes for category and price -->
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="electronics" data-price="9999">
+            <a href="product_detail.html">
+              <!-- Higher resolution image and increased height -->
+              <img src="assets/product1.png" alt="Product 1" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 1</h5>
+              <p class="text-primary font-bold mb-3">₦9,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="electronics" data-price="14999">
+            <a href="product_detail.html">
+              <img src="assets/product2.png" alt="Product 2" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 2</h5>
+              <p class="text-primary font-bold mb-3">₦14,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="fashion" data-price="4999">
+            <a href="product_detail.html">
+              <img src="assets/product3.png" alt="Product 3" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 3</h5>
+              <p class="text-primary font-bold mb-3">₦4,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="fashion" data-price="19999">
+            <a href="product_detail.html">
+              <img src="assets/product4.png" alt="Product 4" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 4</h5>
+              <p class="text-primary font-bold mb-3">₦19,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="home" data-price="7999">
+            <a href="product_detail.html">
+              <img src="assets/product5.png" alt="Product 5" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 5</h5>
+              <p class="text-primary font-bold mb-3">₦7,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-4" data-category="home" data-price="12999">
+            <a href="product_detail.html">
+              <img src="assets/product6.png" alt="Product 6" class="w-full h-80 object-cover rounded-t-lg">
+            </a>
+            <div class="mt-4">
+              <h5 class="text-sm font-medium mb-1">Product Name 6</h5>
+              <p class="text-primary font-bold mb-3">₦12,999</p>
+              <div class="flex justify-between items-center">
+                <button onclick="location.href='product_detail.html'" class="text-xs bg-primary text-white px-3 py-2 rounded hover:bg-indigo-700">Buy Now</button>
+                <button onclick="toggleWishlist(this)" class="text-gray-600 hover:text-secondary"><i class="far fa-heart"></i></button>
+              </div>
+            </div>
+          </div>
+          <!-- Additional product cards can be added similarly -->
+        </div>
+      </section>
+    </div>
+  </main>
+  
+  <!-- Footer -->
+  <footer class="bg-gray-800 text-gray-300 mt-auto py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">About MyShop</h5>
+          <p class="text-sm">Your one-stop online marketplace for electronics, fashion, home &amp; living, and more. Enjoy seamless shopping and fast delivery.</p>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Customer Service</h5>
+          <ul class="space-y-2 text-sm">
+            <li><a href="#" class="hover:text-white">Contact Us</a></li>
+            <li><a href="#" class="hover:text-white">FAQ</a></li>
+            <li><a href="#" class="hover:text-white">Returns &amp; Refunds</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Follow Us</h5>
+          <div class="flex space-x-4">
+            <a href="#" class="hover:text-white"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-twitter"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-instagram"></i></a>
+          </div>
+        </div>
+      </div>
+      <div class="mt-8 text-center text-xs text-gray-400">
+        &copy; <span id="current-year"></span> MyShop. All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script src="script.js"></script>
+  <script>
+    // Update year in footer
+    document.getElementById('current-year').textContent = new Date().getFullYear();
+    
+    // Function to apply filters to product grid
+    function applyFilters() {
+      const selectedCategories = Array.from(document.querySelectorAll('.category-filter:checked')).map(cb => cb.value);
+      const minPrice = parseFloat(document.getElementById('min-price').value) || 0;
+      const maxPrice = parseFloat(document.getElementById('max-price').value) || Infinity;
+      const products = document.querySelectorAll('#product-grid > div');
+      products.forEach(product => {
+        const prodCategory = product.getAttribute('data-category');
+        const prodPrice = parseFloat(product.getAttribute('data-price'));
+        const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(prodCategory);
+        const priceMatch = prodPrice >= minPrice && prodPrice <= maxPrice;
+        if (categoryMatch && priceMatch) {
+          product.classList.remove('hidden');
+        } else {
+          product.classList.add('hidden');
+        }
+      });
+    }
+  </script>
+</body>
+</html>

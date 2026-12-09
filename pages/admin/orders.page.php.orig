@@ -1,0 +1,80 @@
+<?php
+
+$method = get_request_method();
+
+if ($method !== 'GET') {
+    throw new Exception("404");
+}
+
+$data = OrderModule_admin();
+if (!is_array($data)) {
+    return;
+}
+extract($data);
+admin_start($data);
+?>
+<?php load_template('components/page_header', [
+    'title' => 'Orders',
+    'subtitle' => 'Assign paid orders to an agent and a dispatcher, then move fulfilment along.',
+], ''); ?>
+
+<div class="mb-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+    <?php foreach ($paymentTabs as $tab): ?>
+        <a class="chip shrink-0 <?php echo $tab['active'] ? 'active' : ''; ?>" href="<?php echo url($tab['href']); ?>"><?php echo htmlspecialchars($tab['label']); ?></a>
+    <?php endforeach; ?>
+</div>
+<div class="mb-5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+    <?php foreach ($fulfillmentTabs as $tab): ?>
+        <a class="chip shrink-0 <?php echo $tab['active'] ? 'active' : ''; ?>" href="<?php echo url($tab['href']); ?>"><?php echo htmlspecialchars($tab['label']); ?></a>
+    <?php endforeach; ?>
+</div>
+
+<?php if (empty($orders)): ?>
+    <?php load_template('components/empty_state', ['icon' => 'fa-bag-shopping', 'title' => 'No orders here', 'text' => 'Try another filter.'], ''); ?>
+<?php else: ?>
+    <div class="table-wrap">
+        <table class="table admin-table rtable min-w-full md:min-w-[48rem]">
+            <thead>
+                <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Total</th>
+                    <th>Payment</th>
+                    <th>Fulfilment</th>
+                    <th>Team</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($orders as $row): ?>
+                    <?php $openUrl = url('/admin/orders/view?id=' . (int) $row['id']); ?>
+                    <tr class="cursor-pointer" onclick="if(!event.target.closest('a')){window.softNav ? document.getElementById('o<?php echo (int) $row['id']; ?>').click() : location.href='<?php echo $openUrl; ?>'}">
+                        <td>
+                            <a id="o<?php echo (int) $row['id']; ?>" class="block text-foreground hover:no-underline" href="<?php echo $openUrl; ?>">
+                                <span class="block font-mono text-sm font-semibold"><?php echo htmlspecialchars(strtoupper(substr((string) $row['reference'], -8))); ?></span>
+                                <span class="block text-xs font-normal text-muted-foreground"><?php echo htmlspecialchars(date('j M, g:ia', strtotime($row['created_at']))); ?></span>
+                            </a>
+                        </td>
+                        <td data-label="Customer">
+                            <span class="block truncate"><?php echo htmlspecialchars($row['name']); ?></span>
+                            <span class="block truncate text-xs text-muted-foreground"><?php echo htmlspecialchars($row['email']); ?></span>
+                        </td>
+                        <td data-label="Total" class="font-semibold"><?php echo format_money((float) $row['total']); ?></td>
+                        <td data-label="Payment">
+                            <span class="pill <?php echo htmlspecialchars($row['status']); ?>"><?php echo htmlspecialchars($row['payment_label']); ?></span>
+                        </td>
+                        <td data-label="Fulfilment">
+                            <span class="pill <?php echo htmlspecialchars($row['fulfillment_status']); ?>"><?php echo htmlspecialchars($row['fulfillment_label']); ?></span>
+                        </td>
+                        <td data-label="Team" class="text-sm text-muted-foreground">
+                            <?php echo htmlspecialchars($row['agent_name'] ?? '—'); ?>
+                            <?php if (!empty($row['dispatcher_name'])): ?> / <?php echo htmlspecialchars($row['dispatcher_name']); ?><?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
+
+<?php
+admin_stop();

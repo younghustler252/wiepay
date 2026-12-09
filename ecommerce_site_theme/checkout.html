@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout - MyShop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4f46e5',
+            secondary: '#ec4899'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+  <!-- Navbar -->
+  <nav class="bg-white shadow sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        <a href="index.html" class="font-bold text-xl text-primary">MyShop</a>
+        <div class="flex items-center space-x-4">
+          <a href="login.html" class="text-gray-600 hover:text-primary text-sm hidden sm:block">Login</a>
+          <a href="register.html" class="text-gray-600 hover:text-primary text-sm hidden sm:block">Register</a>
+          <a href="wishlist.html" class="text-gray-600 hover:text-primary text-lg"><i class="far fa-heart"></i></a>
+          <a href="cart.html" class="text-gray-600 hover:text-primary text-lg"><i class="fas fa-shopping-cart"></i></a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Checkout Form -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-grow">
+    <h2 class="text-2xl font-semibold mb-6">Checkout</h2>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <!-- Shipping & Billing Details -->
+      <div>
+        <form class="space-y-4">
+          <div>
+            <h5 class="text-lg font-semibold mb-2">Shipping Information</h5>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label for="fullName" class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                <input type="text" id="fullName" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter your full name">
+              </div>
+              <div>
+                <label for="emailAddress" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                <input type="email" id="emailAddress" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter your email">
+              </div>
+              <div>
+                <label for="phoneNumber" class="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                <input type="tel" id="phoneNumber" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter your phone number">
+              </div>
+              <div></div>
+              <div class="col-span-full">
+                <label for="shippingAddress" class="block text-sm font-medium text-gray-700 mb-1">Shipping Address</label>
+                <textarea id="shippingAddress" rows="3" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter shipping address"></textarea>
+              </div>
+              <div class="col-span-full">
+                <label for="billingAddress" class="block text-sm font-medium text-gray-700 mb-1">Billing Address</label>
+                <textarea id="billingAddress" rows="3" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter billing address (optional)"></textarea>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <!-- Summary & Payment Method -->
+      <div class="space-y-6">
+        <!-- Order Summary -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h5 class="text-lg font-semibold mb-4">Order Summary</h5>
+          <div class="flex justify-between text-sm mb-2">
+            <span>Subtotal</span>
+            <span>₦19,997</span>
+          </div>
+          <div class="flex justify-between text-sm mb-2">
+            <span>Shipping</span>
+            <span>₦0</span>
+          </div>
+          <hr class="my-2">
+          <div class="flex justify-between font-bold text-lg">
+            <span>Total</span>
+            <span>₦19,997</span>
+          </div>
+        </div>
+        <!-- Payment Method -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h5 class="text-lg font-semibold mb-4">Payment Method</h5>
+          <div class="space-y-3">
+            <div class="flex items-center">
+              <input type="radio" id="payWallet" name="paymentMethod" value="wallet" class="h-4 w-4 text-primary focus:ring-primary" checked>
+              <label for="payWallet" class="ml-2 block text-sm font-medium text-gray-700">Pay with Wallet</label>
+            </div>
+            <div class="flex items-center">
+              <input type="radio" id="payPaystack" name="paymentMethod" value="paystack" class="h-4 w-4 text-primary focus:ring-primary">
+              <label for="payPaystack" class="ml-2 block text-sm font-medium text-gray-700">Pay Online (Paystack)</label>
+            </div>
+            <div class="flex items-center">
+              <input type="radio" id="payBnpl" name="paymentMethod" value="bnpl" class="h-4 w-4 text-primary focus:ring-primary">
+              <label for="payBnpl" class="ml-2 block text-sm font-medium text-gray-700">Buy Now, Pay Later (BNPL)</label>
+            </div>
+          </div>
+          <button type="button" onclick="location.href='payment_feedback.html'" class="mt-6 w-full bg-primary text-white py-2 rounded hover:bg-indigo-700 text-sm">Place Order</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-800 text-gray-300 mt-auto py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">About MyShop</h5>
+          <p class="text-sm">Your one-stop online marketplace for electronics, fashion, home & living, and more. Enjoy seamless shopping and fast delivery.</p>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Customer Service</h5>
+          <ul class="space-y-2 text-sm">
+            <li><a href="#" class="hover:text-white">Contact Us</a></li>
+            <li><a href="#" class="hover:text-white">FAQ</a></li>
+            <li><a href="#" class="hover:text-white">Returns &amp; Refunds</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Follow Us</h5>
+          <div class="flex space-x-4">
+            <a href="#" class="hover:text-white"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-twitter"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-instagram"></i></a>
+          </div>
+        </div>
+      </div>
+      <div class="mt-8 text-center text-xs text-gray-400">
+        &copy; <span id="current-year"></span> MyShop. All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script src="script.js"></script>
+  <script>
+    document.getElementById('current-year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

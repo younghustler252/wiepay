@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - MyShop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4f46e5',
+            secondary: '#ec4899'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+  <!-- Navbar (simplified) -->
+  <nav class="bg-white shadow sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        <a href="index.html" class="font-bold text-xl text-primary">MyShop</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Login Form -->
+  <!--
+    Increased maximum width to provide more horizontal space for the login form.
+  -->
+  <!--
+    Increased maximum width further to xl to make the login form wider on larger screens.
+  -->
+  <main class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-grow">
+    <div class="bg-white rounded-lg shadow p-8 max-w-xl w-full mx-auto">
+      <h3 class="text-xl font-semibold mb-6 text-center">Login</h3>
+      <form class="space-y-4">
+        <div>
+          <label for="loginEmail" class="block text-sm font-medium text-gray-700 mb-1">Email address</label>
+          <input type="email" id="loginEmail" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter your email">
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <input type="password" id="loginPassword" class="border border-gray-300 rounded w-full py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter your password">
+        </div>
+        <div class="flex items-center">
+          <input type="checkbox" id="rememberMe" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+          <label for="rememberMe" class="ml-2 text-sm text-gray-700">Remember me</label>
+        </div>
+        <button type="submit" class="w-full bg-primary text-white py-2 rounded hover:bg-indigo-700 text-sm">Login</button>
+      </form>
+      <div class="mt-4 flex justify-between text-sm">
+        <a href="password_reset.html" class="text-primary hover:underline">Forgot password?</a>
+        <a href="register.html" class="text-primary hover:underline">Create account</a>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gray-800 text-gray-300 mt-auto py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">About MyShop</h5>
+          <p class="text-sm">Your one-stop online marketplace for electronics, fashion, home & living, and more. Enjoy seamless shopping and fast delivery.</p>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Customer Service</h5>
+          <ul class="space-y-2 text-sm">
+            <li><a href="#" class="hover:text-white">Contact Us</a></li>
+            <li><a href="#" class="hover:text-white">FAQ</a></li>
+            <li><a href="#" class="hover:text-white">Returns &amp; Refunds</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5 class="text-lg font-semibold text-white mb-3">Follow Us</h5>
+          <div class="flex space-x-4">
+            <a href="#" class="hover:text-white"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-twitter"></i></a>
+            <a href="#" class="hover:text-white"><i class="fab fa-instagram"></i></a>
+          </div>
+        </div>
+      </div>
+      <div class="mt-8 text-center text-xs text-gray-400">
+        &copy; <span id="current-year"></span> MyShop. All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <script>
+    document.getElementById('current-year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
