@@ -5,7 +5,7 @@ function AccountModule_SettingFilter(SettingFilter $settingFilter)
         $settingFilter->addGroup('verification', 'Email verification',
             'The one time codes that prove an address, both for a new account and for a forgotten password.', 25);
         $settingFilter->add('verification', 'verification.code_length', 'Code length', 'number', '6',
-            [], 'How many digits are emailed. Between four and ten.');
+            [], 'How many digits are texted. Between four and ten.');
         $settingFilter->add('verification', 'verification.expires_minutes', 'Code lasts for (minutes)', 'number', '15');
         $settingFilter->add('verification', 'verification.resend_seconds', 'Wait between codes (seconds)', 'number', '60',
             [], 'How long somebody must wait before another code can be sent to the same address.');
@@ -17,7 +17,7 @@ function AccountModule_NavigationFilter(NavigationFilter $navigationFilter)
 {
         if (User_isLoggedIn()){
             if (!User_isVerified(User_id())){
-                $navigationFilter->addLink('Verify email', '/verify', 55, 'GET', ['group' => 'account']);
+                $navigationFilter->addLink('Verify phone', '/verify', 55, 'GET', ['group' => 'account']);
             }
 
             $navigationFilter->addLink('Account', '/account', 60, 'GET', ['group' => 'account']);
@@ -49,7 +49,7 @@ function AccountModule_register()
 
         try {
             $password = new Password((string) (get_request_param('password') ?? ''));
-            $emailValue = new Email($email);
+            $emailValue = trim($email) === '' ? null : new Email($email);
             $phoneValue = new LoginPhone($phone);
 
             User_register(
@@ -68,7 +68,7 @@ function AccountModule_register()
             // behind it.
             try {
                 User_startVerification((int) $account['id']);
-                set_flash('Your account is ready. Enter the code we emailed to ' . $email . ' to finish.', 'success');
+                set_flash('Your account is ready. Enter the code we texted to ' . $phoneValue->value() . ' to finish.', 'success');
             } catch (Exception $e) {
                 set_flash('Your account is ready, but the code did not go out: ' . $e->getMessage(), 'error');
             }
@@ -86,13 +86,13 @@ function AccountModule_verifyForm()
         $account = User_current();
 
         if ($account === null){
-            set_flash('Sign in to verify your email address', 'error');
+            set_flash('Sign in to verify your phone number', 'error');
             redirect('/login?next=/verify');
             return;
         }
 
         if (User_isVerified($account)){
-            set_flash('Your email address is already verified', 'success');
+            set_flash('Your phone number is already verified', 'success');
             redirect('/account');
             return;
         }
@@ -122,7 +122,7 @@ function AccountModule_verify()
                 (int) $account['id'],
                 new VerificationCode((string) (get_request_param('code') ?? ''))
             );
-            set_flash('Your email address is verified. Your wallet is open for business.', 'success');
+            set_flash('Your phone number is verified. Your wallet is open for business.', 'success');
             redirect('/account');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
@@ -141,7 +141,7 @@ function AccountModule_resend()
 
         try {
             User_startVerification((int) $account['id']);
-            set_flash('A new code is on its way to ' . $account['email'], 'success');
+            set_flash('A new code is on its way to ' . $account['phone'], 'success');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
         }
@@ -152,34 +152,35 @@ function AccountModule_resend()
 function AccountModule_forgotForm()
 {
         return [
-            'email' => (string) (get_request_param('email') ?? ''),
+            'phone' => (string) (get_request_param('phone') ?? ''),
             'flash' => take_flash(),
         ];
     }
 
-// The answer is the same whether or not the address is on record, so this// cannot be used to find out who banks here.
+// The answer is the same whether or not the number is on record, so this
+// cannot be used to find out who banks here.
 function AccountModule_forgot()
 {
-        $email = (string) (get_request_param('email') ?? '');
+        $phone = (string) (get_request_param('phone') ?? '');
 
         try {
-            $emailValue = new Email($email);
-            User_startPasswordReset($emailValue);
-            $email = $emailValue->value();
+            $phoneValue = new LoginPhone($phone);
+            User_startPasswordReset($phoneValue);
+            $phone = $phoneValue->value();
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/forgot?email=' . urlencode($email));
+            redirect('/forgot?phone=' . urlencode($phone));
             return;
         }
 
-        set_flash('If that address has an account, a reset code is on its way to it.', 'success');
-        redirect('/reset?email=' . urlencode($email));
+        set_flash('If that number has an account, a reset code is on its way to it.', 'success');
+        redirect('/reset?phone=' . urlencode($phone));
     }
 
 function AccountModule_resetForm()
 {
         return [
-            'email' => (string) (get_request_param('email') ?? ''),
+            'phone' => (string) (get_request_param('phone') ?? ''),
             'settings' => Verification_settings(),
             'flash' => take_flash(),
         ];
@@ -187,21 +188,21 @@ function AccountModule_resetForm()
 
 function AccountModule_reset()
 {
-        $email = (string) (get_request_param('email') ?? '');
+        $phone = (string) (get_request_param('phone') ?? '');
 
         try {
-            $emailValue = new Email($email);
+            $phoneValue = new LoginPhone($phone);
             User_resetPasswordWithCode(
-                $emailValue,
+                $phoneValue,
                 new VerificationCode((string) (get_request_param('code') ?? '')),
                 new Password((string) (get_request_param('password') ?? ''))
             );
 
             set_flash('Your password is changed. Sign in with it.', 'success');
-            redirect('/login?login=' . urlencode($emailValue->value()));
+            redirect('/login?phone=' . urlencode($phoneValue->value()));
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/reset?email=' . urlencode($email));
+            redirect('/reset?phone=' . urlencode($phone));
         }
     }
 
@@ -213,14 +214,14 @@ function AccountModule_loginForm()
 
         return [
             'flash' => take_flash(),
-            'login' => (string) (get_request_param('login') ?? ''),
+            'phone' => (string) (get_request_param('phone') ?? ''),
             'next' => local_path((string) (get_request_param('next') ?? ''), '/account'),
         ];
     }
 
 function AccountModule_login()
 {
-        $login = trim((string) (get_request_param('login') ?? ''));
+        $phone = trim((string) (get_request_param('phone') ?? ''));
         // Where to land when nothing asked for a particular page: staff go to the
         // back office, approved sellers to their store, everyone else to their account.
         // The form always carries /account as its default, which means "no preference".
@@ -232,23 +233,23 @@ function AccountModule_login()
 
         try {
             $account = User_login(
-                strpos($login, '@') !== false ? new Email($login) : new LoginPhone($login),
+                new LoginPhone($phone),
                 new Password((string) (get_request_param('password') ?? ''))
             );
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/login?login=' . urlencode($login));
+            redirect('/login?phone=' . urlencode($phone));
             return;
         }
 
         if ($account === null){
             set_flash('Those sign in details do not match an account', 'error');
-            redirect('/login?login=' . urlencode($login));
+            redirect('/login?phone=' . urlencode($phone));
             return;
         }
 
         if (!User_isVerified($account)){
-            set_flash('Welcome back, ' . $account['name'] . '. Finish verifying your email address first.', 'success');
+            set_flash('Welcome back, ' . $account['name'] . '. Finish verifying your phone number first.', 'success');
             redirect('/verify');
             return;
         }
@@ -386,8 +387,23 @@ function AccountModule_update()
                 (int) $account['id'],
                 new Name((string) (get_request_param('name') ?? '')),
                 new LoginPhone((string) (get_request_param('phone') ?? '')),
-                new Address((string) (get_request_param('address') ?? ''))
+                new Address((string) (get_request_param('address') ?? '')),
+                trim((string) (get_request_param('email') ?? '')) === '' ? null : new Email((string) get_request_param('email')),
+                (string) (get_request_param('current_password') ?? '')
             );
+
+            if (!User_isVerified((int) $account['id']) && User_isVerified($account)){
+                try {
+                    User_startVerification((int) $account['id']);
+                    set_flash('Enter the code we texted to your new number', 'success');
+                } catch (Exception $e) {
+                    set_flash('Your number is changed. ' . $e->getMessage(), 'error');
+                }
+
+                redirect('/verify');
+                return;
+            }
+
             set_flash('Your details are saved', 'success');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');

@@ -57,7 +57,7 @@ $assigneeTypes = $assigneeTypes ?? [];
             <h2 class="mb-4 text-base font-bold">Customer</h2>
             <dl class="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
                 <dt class="text-muted-foreground">Name</dt><dd class="m-0 font-semibold"><?php echo htmlspecialchars($order['name']); ?></dd>
-                <dt class="text-muted-foreground">Email</dt><dd class="m-0 break-all"><a href="mailto:<?php echo htmlspecialchars($order['email']); ?>"><?php echo htmlspecialchars($order['email']); ?></a></dd>
+                <dt class="text-muted-foreground">Email</dt><dd class="m-0 break-all"><?php if (!empty($order['email'])): ?><a href="mailto:<?php echo htmlspecialchars($order['email']); ?>"><?php echo htmlspecialchars($order['email']); ?></a><?php else: ?>—<?php endif; ?></dd>
                 <dt class="text-muted-foreground">Phone</dt><dd class="m-0"><?php echo htmlspecialchars($order['phone'] ?: '—'); ?></dd>
                 <dt class="text-muted-foreground">Address</dt><dd class="m-0"><?php echo nl2br(htmlspecialchars($order['address'])); ?></dd>
             </dl>

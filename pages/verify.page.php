@@ -22,7 +22,7 @@ fe_start($data);
     <?php
     $authPanel = [
         'title'  => 'One quick step to go.',
-        'text'   => 'Confirm your email and your wallet is ready to use.',
+        'text'   => 'Confirm your number and your wallet is ready to use.',
         'points' => [
             ['fa-wallet', 'Top up and pay from your wallet'],
             ['fa-calendar-check', 'Split eligible orders into instalments'],
@@ -33,11 +33,11 @@ fe_start($data);
     ?>
 
     <div class="card flex flex-col justify-center sm:p-8 lg:p-10">
-        <?php load_template('components/steps', ['steps' => ['Account', 'Verify email'], 'current' => 1], ''); ?>
-        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Check your email</h1>
+        <?php load_template('components/steps', ['steps' => ['Account', 'Verify phone'], 'current' => 1], ''); ?>
+        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Check your messages</h1>
         <p class="muted mt-2 text-sm">
             We sent a <?php echo (int) $settings['length']; ?> digit code to
-            <span class="break-all font-semibold text-foreground"><?php echo htmlspecialchars($account['email']); ?></span>.
+            <span class="break-all font-semibold text-foreground"><?php echo htmlspecialchars($account['phone']); ?></span>.
         </p>
 
         <form id="verify-form" class="mt-7" method="POST" action="<?php echo url('/verify'); ?>">
@@ -51,7 +51,7 @@ fe_start($data);
                     No code is waiting on this account. Send yourself one below.
                 <?php endif; ?>
             </p>
-            <button class="btn btn-block mt-6 min-h-12 text-base" type="submit">Verify my email</button>
+            <button class="btn btn-block mt-6 min-h-12 text-base" type="submit">Verify my number</button>
         </form>
 
         <form class="mt-5 text-center" method="POST" action="<?php echo url('/verify/resend'); ?>">
@@ -65,7 +65,7 @@ fe_start($data);
         </form>
 
         <p class="mt-6 mb-0 text-center text-xs text-muted-foreground">
-            Wrong address? <a class="font-bold text-primary hover:underline" href="<?php echo url('/logout'); ?>" data-no-soft>Start again</a>
+            Wrong number? <a class="font-bold text-primary hover:underline" href="<?php echo url('/logout'); ?>" data-no-soft>Start again</a>
         </p>
     </div>
 </div>

@@ -60,26 +60,25 @@ CREATE TABLE role_permissions (
 CREATE TABLE users (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     name VARCHAR(120) NOT NULL,
-    email VARCHAR(190) NOT NULL,
+    -- Optional. Null, never blank, so the unique index allows many without one.
+    email VARCHAR(190) NULL,
     password VARCHAR(255) NOT NULL,
-    phone VARCHAR(40) NOT NULL DEFAULT '',
-    -- The number the account signs in with, as +234... Null for an account
-    -- that has not given a usable one yet.
-    login_phone VARCHAR(20) NULL,
+    -- What the account signs in with, always as +234...
+    phone VARCHAR(20) NOT NULL,
     address VARCHAR(255) NOT NULL DEFAULT '',
     wallet_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     -- What a wallet is called when it is pointed at from outside the account:
     -- printed, scanned off a screen, or quoted down a phone. Null until issued,
     -- which is why the uniqueness is an index rather than a default.
     wallet_code VARCHAR(64) NULL,
-    -- Null until the address has been proved with an emailed code. Anything that
-    -- moves money into or out of the wallet reads this first.
-    email_verified_at DATETIME NULL,
+    -- Null until the number has been proved with a code sent by SMS. Anything
+    -- that moves money into or out of the wallet reads this first.
+    phone_verified_at DATETIME NULL,
     role_id INT UNSIGNED NULL,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY users_email_unique (email),
-    UNIQUE KEY users_login_phone_unique (login_phone),
+    UNIQUE KEY users_phone_unique (phone),
     UNIQUE KEY users_wallet_code_unique (wallet_code),
     KEY users_role_id_index (role_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

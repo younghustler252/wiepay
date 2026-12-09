@@ -153,7 +153,7 @@ function Access_administratorSlug()
 function Access_administrators()
 {
         return db_fetch_all(
-            "SELECT users.id, users.name, users.email FROM users"
+            "SELECT users.id, users.name, COALESCE(users.email, users.phone) AS email FROM users"
             . " INNER JOIN roles ON roles.id = users.role_id"
             . " WHERE roles.slug = ? ORDER BY users.id ASC",
             [Access_administratorSlug()]
@@ -233,7 +233,7 @@ function Access_usersWithRoles(int $limit = 50)
         $limit = (int) $limit;
 
         return db_fetch_all(
-            "SELECT users.id, users.name, users.email, users.created_at, roles.name AS role_name, roles.slug AS role_slug"
+            "SELECT users.id, users.name, COALESCE(users.email, users.phone) AS email, users.created_at, roles.name AS role_name, roles.slug AS role_slug"
             . " FROM users LEFT JOIN roles ON roles.id = users.role_id"
             . " ORDER BY users.id ASC LIMIT {$limit}"
         );

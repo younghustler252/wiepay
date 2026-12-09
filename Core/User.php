@@ -1,10 +1,8 @@
 <?php
 
-function User_register(Name $name, Email $email, Password $password, LoginPhone $phone, ?Address $address = null)
+function User_register(Name $name, ?Email $email, Password $password, LoginPhone $phone, ?Address $address = null)
 {
-        if (User_findByEmail($email)){
-            throw new Exception("That email address already has an account");
-        }
+        User_guardEmailFree($email);
 
         User_guardPhoneFree($phone);
 
@@ -13,12 +11,11 @@ function User_register(Name $name, Email $email, Password $password, LoginPhone 
         }
 
         db_query(
-            "INSERT INTO users (name, email, password, phone, login_phone, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (name, email, password, phone, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
                 $name->value(),
-                $email->value(),
+                $email === null ? null : $email->value(),
                 password_hash($password->value(), PASSWORD_DEFAULT),
-                $phone->value(),
                 $phone->value(),
                 $address->value(),
                 0,
@@ -33,14 +30,14 @@ function User_register(Name $name, Email $email, Password $password, LoginPhone 
             Access_assignRoleBySlug($id, 'customer');
         }
 
-        do_action(new UserRegisteredHook($id, $name->value(), $email->value()));
+        do_action(new UserRegisteredHook($id, $name->value(), $email === null ? '' : $email->value()));
 
         return $id;
     }
 
 // Registration with a role decided by whoever is creating the account, which// is how the back office adds staff. The single administrator rule is// checked before the account exists, so a refusal leaves nothing behind.
 function User_createAccount(Name $name,
-        Email $email,
+        ?Email $email,
         Password $password,
         LoginPhone $phone,
         string $roleSlug,
@@ -73,25 +70,25 @@ function User_setPassword(int $id, Password $password, int $changedBy = 0)
             [password_hash($password->value(), PASSWORD_DEFAULT), $id]
         );
 
-        do_action(new PasswordChangedHook($id, $account['name'], $account['email'], $changedBy));
+        do_action(new PasswordChangedHook($id, $account['name'], (string) $account['email'], $changedBy));
 
         return true;
     }
 
-// An address is only proved once somebody has read a code sent to it. Until// then the account exists and can browse, but nothing that moves money will// touch it.
+// A number is only proved once somebody has read a code sent to it. Until// then the account exists and can browse, but nothing that moves money will// touch it.
 function User_isVerified($account)
 {
         if (is_int($account)){
             $account = User_findById($account);
         }
 
-        return is_array($account) && trim((string) ($account['email_verified_at'] ?? '')) !== '';
+        return is_array($account) && trim((string) ($account['phone_verified_at'] ?? '')) !== '';
     }
 
 function User_guardVerified(int $id, string $action = 'do that')
 {
         if (!User_isVerified($id)){
-            throw new Exception("Verify your email address before you {$action}");
+            throw new Exception("Verify your phone number before you {$action}");
         }
 
         return true;
@@ -106,7 +103,7 @@ function User_startVerification(int $id)
         }
 
         if (User_isVerified($account)){
-            throw new Exception("That address is already verified");
+            throw new Exception("That number is already verified");
         }
 
         return Verification_issue($id, 'account');
@@ -131,19 +128,19 @@ function User_verifyWithCode(int $id, VerificationCode $code)
 
 function User_markVerified(int $id)
 {
-        db_query("UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL", [date('Y-m-d H:i:s'), $id]);
+        db_query("UPDATE users SET phone_verified_at = ? WHERE id = ? AND phone_verified_at IS NULL", [date('Y-m-d H:i:s'), $id]);
 
         $account = User_findById($id);
 
-        do_action(new AccountVerifiedHook($id, $account['name'], $account['email']));
+        do_action(new AccountVerifiedHook($id, $account['name'], (string) $account['email']));
 
         return $account;
     }
 
 // Says nothing about whether the address is on record. The caller tells the// visitor the same thing either way, which is what stops this from being a// way to find out who has an account here.
-function User_startPasswordReset(Email $email)
+function User_startPasswordReset(LoginPhone $phone)
 {
-        $account = User_findByEmail($email);
+        $account = User_findByPhone($phone);
 
         if ($account === null){
             return false;
@@ -152,7 +149,7 @@ function User_startPasswordReset(Email $email)
         try {
             Verification_issue((int) $account['id'], 'password_reset');
         } catch (Exception $e) {
-            // A code sent moments ago is still in their inbox and still works,
+            // A code sent moments ago is still on their phone and still works,
             // so the throttle is not worth telling a stranger about.
             return false;
         }
@@ -160,10 +157,11 @@ function User_startPasswordReset(Email $email)
         return true;
     }
 
-// Reading the code off the address proves the address, so an account that// arrives here unverified leaves verified.
-function User_resetPasswordWithCode(Email $email, VerificationCode $code, Password $password)
+// Reading the code off the phone proves the number, so an account that
+// arrives here unverified leaves verified.
+function User_resetPasswordWithCode(LoginPhone $phone, VerificationCode $code, Password $password)
 {
-        $account = User_findByEmail($email);
+        $account = User_findByPhone($phone);
 
         if ($account === null){
             throw new Exception("That code is not right, or it has expired");
@@ -180,13 +178,9 @@ function User_resetPasswordWithCode(Email $email, VerificationCode $code, Passwo
         return User_findById((int) $account['id']);
     }
 
-// The phone number is the usual way in. Email still works, so an account that
-// has no usable number yet is not locked out.
-function User_login(LoginPhone|Email $identifier, Password $password)
+function User_login(LoginPhone $phone, Password $password)
 {
-        $user = $identifier instanceof LoginPhone
-            ? User_findByPhone($identifier)
-            : User_findByEmail($identifier);
+        $user = User_findByPhone($phone);
 
         if (!$user || !password_verify($password->value(), $user['password'])){
             return null;
@@ -197,7 +191,7 @@ function User_login(LoginPhone|Email $identifier, Password $password)
         // A token issued before sign in must not stay valid afterwards.
         Csrf_rotate();
 
-        do_action(new UserLoggedInHook($user['email'], $password->value(), (int) $user['id']));
+        do_action(new UserLoggedInHook((string) $user['email'], $password->value(), (int) $user['id']));
 
         return $user;
     }
@@ -236,7 +230,7 @@ function User_findByEmail(Email $email)
 
 function User_findByPhone(LoginPhone $phone)
 {
-        return db_fetch("SELECT * FROM users WHERE login_phone = ?", [$phone->value()]);
+        return db_fetch("SELECT * FROM users WHERE phone = ?", [$phone->value()]);
     }
 
 // One number, one account. $exceptId lets an account keep its own.
@@ -251,19 +245,58 @@ function User_guardPhoneFree(LoginPhone $phone, int $exceptId = 0)
         return true;
     }
 
+// Email is optional, but nobody else may hold the one given.
+function User_guardEmailFree(?Email $email, int $exceptId = 0)
+{
+        if ($email === null){
+            return true;
+        }
+
+        $holder = User_findByEmail($email);
+
+        if ($holder !== null && (int) $holder['id'] !== $exceptId){
+            throw new Exception("That email address already has an account");
+        }
+
+        return true;
+    }
+
 function User_findById(int $id)
 {
         return db_fetch("SELECT * FROM users WHERE id = ?", [$id]);
     }
 
-function User_updateProfile(int $id, Name $name, LoginPhone $phone, Address $address)
+function User_updateProfile(int $id, Name $name, LoginPhone $phone, Address $address, ?Email $email = null, string $currentPassword = '')
 {
+        $account = User_findById($id);
+
+        if ($account === null){
+            throw new Exception("That account is not on record");
+        }
+
         User_guardPhoneFree($phone, $id);
+        User_guardEmailFree($email, $id);
+
+        $phoneChanged = $phone->value() !== $account['phone'];
+
+        // The number is how the account is signed in to and recovered, so moving
+        // it takes the password, and the new one has to be proved again.
+        if ($phoneChanged && !password_verify($currentPassword, $account['password'])){
+            throw new Exception("Enter your current password to change your phone number");
+        }
 
         db_query(
-            "UPDATE users SET name = ?, phone = ?, login_phone = ?, address = ? WHERE id = ?",
-            [$name->value(), $phone->value(), $phone->value(), $address->value(), $id]
+            "UPDATE users SET name = ?, phone = ?, address = ?, email = ? WHERE id = ?",
+            [$name->value(), $phone->value(), $address->value(), $email === null ? null : $email->value(), $id]
         );
+
+        if ($phoneChanged){
+            db_query("UPDATE users SET phone_verified_at = NULL WHERE id = ?", [$id]);
+
+            // Codes still open were texted to the old number and must not
+            // prove the new one.
+            db_query("UPDATE verification_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL", [date('Y-m-d H:i:s'), $id]);
+        }
 
         return User_findById($id);
     }

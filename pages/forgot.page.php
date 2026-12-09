@@ -22,9 +22,9 @@ fe_start($data);
     <?php
     $authPanel = [
         'title'  => 'Locked out? It happens.',
-        'text'   => 'We will email you a short code so you can choose a new password.',
+        'text'   => 'We will text you a short code so you can choose a new password.',
         'points' => [
-            ['fa-envelope', 'A code goes to the email on your account'],
+            ['fa-comment-sms', 'A code goes to the phone number on your account'],
             ['fa-clock', 'It works for a few minutes only'],
             ['fa-shield-halved', 'Your wallet and orders stay untouched'],
         ],
@@ -38,24 +38,24 @@ fe_start($data);
         </span>
         <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Forgotten password</h1>
         <p class="muted mt-2 text-sm">
-            Give us the address on the account and we will email a code that lets you set a new password.
+            Give us the number on the account and we will text a code that lets you set a new password.
         </p>
 
         <form id="forgot-form" class="mt-8" method="POST" action="<?php echo url('/forgot'); ?>">
             <?php csrf_field(); ?>
 
             <div class="field">
-                <label class="label" for="email">Email address</label>
+                <label class="label" for="phone">Phone number</label>
                 <div class="relative">
-                    <i class="fas fa-envelope pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                    <input class="input pl-11" id="email" type="email" name="email" required autofocus
-                           autocomplete="email" inputmode="email"
-                           placeholder="The address you signed up with"
-                           value="<?php echo htmlspecialchars($email); ?>">
+                    <i class="fas fa-phone pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
+                    <input class="input pl-11" id="phone" type="tel" name="phone" required autofocus
+                           autocomplete="tel" inputmode="tel"
+                           placeholder="The number you signed up with"
+                           value="<?php echo htmlspecialchars($phone); ?>">
                 </div>
             </div>
 
-            <button class="btn btn-block mt-6 min-h-12 text-base" type="submit">Email me a code</button>
+            <button class="btn btn-block mt-6 min-h-12 text-base" type="submit">Text me a code</button>
         </form>
 
         <p class="mt-6 text-center text-sm text-muted-foreground">

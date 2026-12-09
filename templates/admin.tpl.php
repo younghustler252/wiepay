@@ -126,7 +126,7 @@ if (!$logoSrc && is_file(__DIR__ . '/../assets/wiepay-logo.png')) {
             <i class="fas fa-bars" aria-hidden="true"></i>
         </button>
         <p class="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-foreground"><?php echo htmlspecialchars($currentLabel); ?></p>
-        <span class="hidden text-sm text-muted-foreground sm:block"><?php echo htmlspecialchars((string) ($account['email'] ?? '')); ?></span>
+        <span class="hidden text-sm text-muted-foreground sm:block"><?php echo htmlspecialchars((string) (($account['email'] ?? '') ?: ($account['phone'] ?? ''))); ?></span>
         <span class="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground" aria-hidden="true"><?php echo htmlspecialchars($initial); ?></span>
     </header>
 

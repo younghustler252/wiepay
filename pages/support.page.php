@@ -18,7 +18,7 @@ $faq = [
     ['How do instalments work?', 'You pick how many payments at the checkout (' . implode(', ', $bnpl['choices']) . '). The first is taken today and the rest are collected ' . (int) $bnpl['interval_days'] . ' days apart, from your wallet when it covers the amount and from your saved card when it does not. You can pay any instalment early from the Pay later page.'],
     ['Where is my order?', 'Open your account and choose the order. Its page shows the payment status and delivery tracking.'],
     ['My verification code did not arrive', 'Codes expire after 15 minutes. Check your spam folder, then ask for a new code on the verification page.'],
-    ['How do I top up my wallet?', 'Open your wallet and choose top up. Your email address has to be verified first.'],
+    ['How do I top up my wallet?', 'Open your wallet and choose top up. Your phone number has to be verified first.'],
     ['How do I start selling?', 'Create an account, then apply from the Sell page with your business details and identity documents. You can list products once the application is approved.'],
 ];
 ?>

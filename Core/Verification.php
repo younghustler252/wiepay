@@ -1,10 +1,10 @@
 <?php 
 
-// One time codes, emailed to an address to prove somebody is holding it. Used to
+// One time codes, texted to a number to prove somebody is holding it. Used to
 // verify a new account and to let a forgotten password be replaced, and written
 // so a third use only needs a new purpose.
 //
-// The rules that make a six digit number safe enough to email live here: a short
+// The rules that make a six digit number safe enough to send live here: a short
 // life, one use, a limited number of guesses, and only one code open at a time.
 
 function Verification_purposes()
@@ -74,7 +74,7 @@ function Verification_issue(int $userId, string $purpose)
         do_action(new VerificationCodeIssuedHook(
             $userId,
             $account['name'],
-            $account['email'],
+            $account['phone'],
             $purpose,
             $code,
             $expiresAt

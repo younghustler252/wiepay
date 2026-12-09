@@ -119,12 +119,18 @@ function Upload_store(array $file, string $folder, array $allowedMimes, bool $mu
 
         chmod($relative, 0644);
 
-        return [
-            'path' => $relative,
-            'original_name' => $details['original_name'],
-            'mime_type' => $details['mime_type'],
-            'size' => $details['size'],
-        ];
+        $stored = ['path' => $relative, 'mime_type' => $details['mime_type'], 'size' => $details['size']];
+
+        if ($mustBeImage){
+            try {
+                $stored = Image_optimize($relative, $details['mime_type'], $folder);
+            } catch (Exception $e) {
+                @unlink($relative);
+                throw $e;
+            }
+        }
+
+        return $stored + ['original_name' => $details['original_name']];
     }
 
 function Upload_exists(string $path)

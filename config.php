@@ -33,6 +33,10 @@ return [
     // Mailtrap is spoken to over its HTTP send API, not SMTP. The sandbox URL
     // already carries the inbox id; inbox_id is what the URL is rebuilt from if
     // it is ever left empty.
+    // Text messages. "log" is a temporary stand in that sends nothing; see Core/Sms.php.
+    "sms" => [
+        "driver" => getenv('SMS_DRIVER') ?: "log",
+    ],
     "mailtrap" => [
         "api_token" => getenv('MAILTRAP_API_TOKEN') ?: "", // e.g. set your Mailtrap API token here
         "inbox_id" => "1716409",
@@ -42,6 +46,9 @@ return [
         "secret_key" => getenv('PAYSTACK_SECRET_KEY') ?: "sk_test_1234567890",
         "public_key" => getenv('PAYSTACK_PUBLIC_KEY') ?: "pk_test_1234567890",
         "base_url" => "https://api.paystack.co",
+        // Paystack insists on an email. Customers without one are sent as
+        // <number>@this domain. Use a domain you own before going live.
+        "fallback_email_domain" => getenv('PAYSTACK_EMAIL_DOMAIN') ?: "customers.example.com",
         // With no live keys the gateway cannot be reached. Turn this on to run the
         // payment flows end to end locally: initialise returns the callback URL and
         // verification reports success without leaving the machine.
@@ -109,7 +116,9 @@ return [
         // Kept out of the document root. Files are only ever served through a
         // route, which is what lets a flagged image be withheld.
         "path" => "storage/uploads",
-        "max_size" => 3145728,
+        "max_size" => 8388608,
+        // Product photos smaller than this on their longer side are refused.
+        "min_product_image" => 600,
         "max_product_images" => 6,
         "max_csv_rows" => 500,
         "image_mimes" => ["image/jpeg", "image/png", "image/webp", "image/gif"],

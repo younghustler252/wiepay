@@ -320,13 +320,12 @@ function install_user(string $name, string $email, string $password, string $rol
     // Demo accounts arrive verified. Nobody is watching these inboxes, and every
     // walkthrough starts at a wallet that has to be spendable.
     db_query(
-        "INSERT INTO users (name, email, password, phone, login_phone, address, wallet_balance, email_verified_at, role_id, created_at)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (name, email, password, phone, address, wallet_balance, phone_verified_at, role_id, created_at)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             $name,
             $email,
             password_hash($password, PASSWORD_DEFAULT),
-            $phone,
             $phone,
             '',
             0,
@@ -492,7 +491,7 @@ function install_wallet_codes()
         . " of " . db_count("SELECT * FROM users") . " wallets carry one\n";
 
     echo "Verified emails:  "
-        . db_count("SELECT * FROM users WHERE email_verified_at IS NOT NULL")
+        . db_count("SELECT * FROM users WHERE phone_verified_at IS NOT NULL")
         . " of " . db_count("SELECT * FROM users") . " accounts can move money\n";
 }
 
@@ -678,8 +677,8 @@ try {
     echo "\nCatalogue is now " . db_count("SELECT * FROM products") . " products,"
         . " " . db_count("SELECT * FROM merchants WHERE status = ?", ['pending']) . " application awaiting review\n";
     echo "\nSign in with a phone number (same passwords as above):\n";
-    foreach (db_fetch_all("SELECT email, login_phone FROM users ORDER BY id") as $account) {
-        echo "  {$account['login_phone']}  {$account['email']}\n";
+    foreach (db_fetch_all("SELECT email, phone FROM users ORDER BY id") as $account) {
+        echo "  {$account['phone']}  {$account['email']}\n";
     }
 
     echo "Done\n";

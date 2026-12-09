@@ -8,8 +8,8 @@ function MediaModule_SettingFilter(SettingFilter $settingFilter)
 {
         $settingFilter->addGroup('uploads', 'Uploads', 'Limits applied to every image and document uploaded.', 60);
         $settingFilter->add('uploads', 'uploads.max_product_images', 'Images per product', 'number', '6');
-        $settingFilter->add('uploads', 'uploads.max_size', 'Largest upload allowed', 'number', '3145728',
-            [], 'In bytes. 3145728 is 3MB.');
+        $settingFilter->add('uploads', 'uploads.max_size', 'Largest upload allowed', 'number', '8388608',
+            [], 'In bytes. 8388608 is 8MB. PHP\'s own upload_max_filesize must allow it too.');
     }
 
 function MediaModule_productImage()

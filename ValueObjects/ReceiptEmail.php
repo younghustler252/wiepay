@@ -8,7 +8,7 @@ class ReceiptEmail
     {
         $value = strtolower(trim($value));
 
-        if (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        if ($value !== '' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
             throw new Exception("Enter a valid email address so we can send your receipt");
         }
 

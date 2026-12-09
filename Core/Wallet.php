@@ -175,7 +175,7 @@ function Wallet_confirmPaystackTopup(PaymentReference $reference)
             if ($account !== null){
                 PaymentAuthorization_remember(
                     (int) $transaction['user_id'],
-                    new Email($account['email']),
+                    Paystack_email((string) $account['email'], $account['phone']),
                     $payment['authorization']
                 );
             }

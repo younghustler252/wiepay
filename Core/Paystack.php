@@ -10,6 +10,20 @@ function Paystack_config()
         return $config;
     }
 
+// Paystack will not take a payment without an email, and ours is optional. A
+// customer without one is given a stable stand in made from their number.
+function Paystack_email(string $email, string $phone)
+{
+        if (trim($email) !== ''){
+            return new Email($email);
+        }
+
+        $config = load_config('paystack');
+        $domain = $config['fallback_email_domain'] ?? 'customers.example.com';
+
+        return new Email(preg_replace('/\D/', '', $phone) . '@' . $domain);
+    }
+
 function Paystack_publicKey()
 {
         $config = Paystack_config();

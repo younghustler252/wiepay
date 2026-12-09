@@ -54,10 +54,19 @@ real deployment. Either way you can change it afterwards at `/admin/settings`.
 
 ## Signing in
 
-Accounts sign in with a phone number (Nigerian mobile, in any of `0803…`, `803…`,
-`+234803…` form) and a password. Email also works, for accounts that have no number
-yet. Verification codes and password resets still go to email. `install.php` prints
-the number it gave each test account.
+Accounts sign up and sign in with a phone number (Nigerian mobile, in any of `0803…`,
+`803…`, `+234803…` form) and a password. Email is optional. Verification and password
+reset codes go by SMS. The SMS provider is a temporary stand in: nothing is sent, and
+each message is written to `storage/logs/sms.log`. See `Core/Sms.php` to plug in a real
+one. `install.php` prints the number it gave each test account.
+
+## Product photos
+
+Shop pictures are turned upright, shrunk if oversized, saved as WebP and stripped of
+camera details (`Core/Image.php`, needs GD with WebP). Product photos under 600 pixels
+are refused, because a small photo cannot be made sharp. Phone photos are often several
+megabytes, so raise PHP's limits to match the 8MB the app accepts:
+`upload_max_filesize=8M` and `post_max_size=40M` in `php.ini`.
 
 ## Test accounts
 

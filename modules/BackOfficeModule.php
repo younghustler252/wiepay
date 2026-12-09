@@ -258,7 +258,7 @@ function BackOfficeModule_createUser()
 
             $id = User_createAccount(
                 new Name((string) (get_request_param('name') ?? '')),
-                new Email((string) (get_request_param('email') ?? '')),
+                trim((string) (get_request_param('email') ?? '')) === '' ? null : new Email((string) get_request_param('email')),
                 new Password((string) (get_request_param('password') ?? '')),
                 new LoginPhone((string) (get_request_param('phone') ?? '')),
                 $role,
@@ -268,7 +268,7 @@ function BackOfficeModule_createUser()
 
             Moderation_log(User_id(), 'user', $id, 'created', 'Account created with the ' . $role . ' role');
 
-            set_flash('Account created for ' . get_request_param('email'), 'success');
+            set_flash('Account created for ' . get_request_param('name'), 'success');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
         }

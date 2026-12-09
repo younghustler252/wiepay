@@ -406,7 +406,7 @@ function Bnpl_startPaystackPayment(array $plan, array $installment, PaymentRefer
     }
 
     $authorizationUrl = Paystack_initialize(
-        new Email($account['email']),
+        Paystack_email((string) $account['email'], $account['phone']),
         new PositiveMoney((float) $installment['amount']),
         $reference,
         url('/bnpl/callback')
@@ -461,7 +461,7 @@ function Bnpl_confirmPaystackPayment(PaymentReference $reference)
     $account = User_findById((int) $plan['user_id']);
 
     if ($account !== null && !empty($payment['authorization'])) {
-        PaymentAuthorization_remember((int) $plan['user_id'], new Email($account['email']), $payment['authorization']);
+        PaymentAuthorization_remember((int) $plan['user_id'], Paystack_email((string) $account['email'], $account['phone']), $payment['authorization']);
     }
 
     return Bnpl_settle($installment, 'paystack');
@@ -736,7 +736,7 @@ function Bnpl_forUser(int $userId)
 function Bnpl_adminList(string $status = '', int $limit = 100)
 {
     $limit = (int) $limit;
-    $sql = "SELECT bnpl_plans.*, users.name AS customer_name, users.email AS customer_email,"
+    $sql = "SELECT bnpl_plans.*, users.name AS customer_name, COALESCE(users.email, users.phone) AS customer_email,"
         . " orders.reference AS order_reference FROM bnpl_plans"
         . " JOIN users ON users.id = bnpl_plans.user_id"
         . " LEFT JOIN orders ON orders.id = bnpl_plans.order_id";

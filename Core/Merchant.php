@@ -25,7 +25,7 @@ function Merchant_requiredDocumentType()
 function Merchant_findById(int $id)
 {
         return db_fetch(
-            "SELECT merchants.*, users.name AS owner_name, users.email AS owner_email"
+            "SELECT merchants.*, users.name AS owner_name, COALESCE(users.email, users.phone) AS owner_email"
             . " FROM merchants INNER JOIN users ON users.id = merchants.user_id"
             . " WHERE merchants.id = ?",
             [$id]
@@ -49,7 +49,7 @@ function Merchant_all(string $status = '', int $limit = 100)
         }
 
         return db_fetch_all(
-            "SELECT merchants.*, users.name AS owner_name, users.email AS owner_email,"
+            "SELECT merchants.*, users.name AS owner_name, COALESCE(users.email, users.phone) AS owner_email,"
             . " (SELECT COUNT(*) FROM products WHERE products.merchant_id = merchants.id) AS product_count"
             . " FROM merchants INNER JOIN users ON users.id = merchants.user_id"
             . $where
@@ -168,7 +168,7 @@ function Merchant_apply(int $userId,
 
         Moderation_log($userId, 'merchant', $id, 'applied', $businessName->value());
 
-        do_action(new MerchantAppliedHook($id, $userId, $businessName->value(), $account['email']));
+        do_action(new MerchantAppliedHook($id, $userId, $businessName->value(), (string) $account['email']));
 
         return $id;
     }

@@ -135,7 +135,7 @@ function Checkout_process(array $customer, string $paymentMethod, array $options
     $id = Order_place($customer, $summary['items'], $total, 'paystack', $reference);
 
     $authorizationUrl = Paystack_initialize(
-        new Email($customer['email']),
+        Paystack_email((string) $customer['email'], (string) $customer['phone']),
         new PositiveMoney($total),
         $reference,
         url('/checkout/callback')
@@ -179,7 +179,7 @@ function Checkout_complete(PaymentReference $reference)
     // later instalment, or any other payment taken while they are away, is
     // charged against. A guest checkout has no account to keep it against.
     if ($row['user_id'] !== null && !empty($payment['authorization'])) {
-        PaymentAuthorization_remember((int) $row['user_id'], new Email($row['email']), $payment['authorization']);
+        PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
     }
 
     $row = Order_markPaid($reference);

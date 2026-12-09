@@ -6,15 +6,15 @@ class VerificationCodeIssuedHook{
 
     public int $userId = 0;
     public string $name = '';
-    public string $email = '';
+    public string $phone = '';
     public string $purpose = '';
     public string $code = '';
     public string $expiresAt = '';
 
-    function __construct(int $userId, string $name, string $email, string $purpose, string $code, string $expiresAt){
+    function __construct(int $userId, string $name, string $phone, string $purpose, string $code, string $expiresAt){
         $this->userId = $userId;
         $this->name = $name;
-        $this->email = $email;
+        $this->phone = $phone;
         $this->purpose = $purpose;
         $this->code = $code;
         $this->expiresAt = $expiresAt;

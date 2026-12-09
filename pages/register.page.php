@@ -33,9 +33,9 @@ fe_start($data);
     ?>
 
     <div class="card sm:p-8 lg:p-10">
-        <?php load_template('components/steps', ['steps' => ['Account', 'Verify email'], 'current' => 0], ''); ?>
+        <?php load_template('components/steps', ['steps' => ['Account', 'Verify phone'], 'current' => 0], ''); ?>
         <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Create your account</h1>
-        <p class="muted mt-2 text-sm">Four details. Delivery information can wait until you check out.</p>
+        <p class="muted mt-2 text-sm">Phone and password are all we need. Delivery information can wait until you check out.</p>
 
         <form id="register-form" class="mt-7" method="POST" action="<?php echo url('/register'); ?>" novalidate>
             <?php csrf_field(); ?>
@@ -56,8 +56,8 @@ fe_start($data);
             </div>
 
             <div class="field">
-                <label class="label" for="email">Email address</label>
-                <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="email" type="email" name="email" required
+                <label class="label" for="email">Email address <span class="font-normal text-muted-foreground">(optional)</span></label>
+                <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="email" type="email" name="email"
                        autocomplete="email" inputmode="email" aria-describedby="email-error"
                        value="<?php echo htmlspecialchars($email); ?>">
                 <p id="email-error" class="mt-1.5 hidden text-xs font-semibold text-destructive" role="alert"></p>
@@ -86,7 +86,7 @@ fe_start($data);
             </div>
 
             <button class="btn btn-block mt-7 min-h-12 text-base" type="submit">Continue</button>
-            <p class="mt-3 mb-0 text-center text-xs text-muted-foreground">We will email you a code to confirm this address.</p>
+            <p class="mt-3 mb-0 text-center text-xs text-muted-foreground">We will text you a code to confirm your number.</p>
         </form>
 
         <p class="mt-6 text-center text-sm text-muted-foreground">
@@ -114,7 +114,7 @@ fe_start($data);
         var messages = {
             name: { valueMissing: 'Enter your full name.', tooShort: 'Use at least 2 characters.' },
             phone: { valueMissing: 'Enter your phone number.' },
-            email: { valueMissing: 'Enter your email address.', typeMismatch: 'Enter a valid email address, like name@example.com.' },
+            email: { typeMismatch: 'Enter a valid email address, like name@example.com.' },
             password: { valueMissing: 'Create a password.', tooShort: 'Use at least 8 characters.' }
         };
 

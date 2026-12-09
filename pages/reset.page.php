@@ -22,9 +22,9 @@ fe_start($data);
     <?php
     $authPanel = [
         'title'  => 'Choose a new password.',
-        'text'   => 'Enter the code from your email and pick something only you know.',
+        'text'   => 'Enter the code we texted you and pick something only you know.',
         'points' => [
-            ['fa-envelope-open-text', 'Check your inbox and spam folder'],
+            ['fa-comment-sms', 'Check your text messages'],
             ['fa-lock', 'Use a password you do not use elsewhere'],
             ['fa-right-to-bracket', 'Then sign in straight away'],
         ],
@@ -35,7 +35,7 @@ fe_start($data);
     <div class="card flex flex-col justify-center sm:p-8 lg:p-10">
         <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Set a new password</h1>
         <p class="muted mt-2 text-sm">
-            Enter the code from the email along with the password you want from now on.
+            Enter the code from the text along with the password you want from now on.
             The code lasts <?php echo (int) $settings['minutes']; ?> minutes.
         </p>
 
@@ -43,12 +43,12 @@ fe_start($data);
             <?php csrf_field(); ?>
 
             <div class="field">
-                <label class="label" for="email">Email address</label>
+                <label class="label" for="phone">Phone number</label>
                 <div class="relative">
-                    <i class="fas fa-envelope pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                    <input class="input pl-11" id="email" type="email" name="email" required
-                           autocomplete="email" inputmode="email"
-                           value="<?php echo htmlspecialchars($email); ?>">
+                    <i class="fas fa-phone pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
+                    <input class="input pl-11" id="phone" type="tel" name="phone" required
+                           autocomplete="tel" inputmode="tel"
+                           value="<?php echo htmlspecialchars($phone); ?>">
                 </div>
             </div>
 
@@ -76,7 +76,7 @@ fe_start($data);
         <p class="mt-6 text-center text-sm text-muted-foreground">
             No code yet?
             <a class="font-bold text-primary hover:underline"
-               href="<?php echo url('/forgot?email=' . urlencode($email)); ?>">Ask for one</a>
+               href="<?php echo url('/forgot?phone=' . urlencode($phone)); ?>">Ask for one</a>
         </p>
     </div>
 </div>

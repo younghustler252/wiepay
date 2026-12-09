@@ -26,7 +26,7 @@ $lineCount = count($summary['items']);
 
 <?php load_template('components/page_header', [
     'title' => 'Checkout',
-    'subtitle' => $account === null ? '' : 'Signed in as ' . $account['email'],
+    'subtitle' => $account === null ? '' : 'Signed in as ' . ($account['email'] ?: $account['phone']),
     'back_href' => url('/cart'),
     'back_label' => 'Back to cart',
 ], ''); ?>
@@ -79,13 +79,13 @@ $lineCount = count($summary['items']);
 
             <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                 <div class="field">
-                    <label class="label" for="email">Email</label>
-                    <input class="input" id="email" type="email" name="email" required autocomplete="email"
-                           value="<?php echo htmlspecialchars($account === null ? '' : $account['email']); ?>">
+                    <label class="label" for="email">Email <span class="font-normal text-muted-foreground">(optional)</span></label>
+                    <input class="input" id="email" type="email" name="email" autocomplete="email"
+                           value="<?php echo htmlspecialchars($account === null ? '' : (string) $account['email']); ?>">
                 </div>
                 <div class="field">
                     <label class="label" for="phone">Phone</label>
-                    <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel"
+                    <input class="input" id="phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel"
                            value="<?php echo htmlspecialchars($account === null ? '' : $account['phone']); ?>">
                 </div>
             </div>

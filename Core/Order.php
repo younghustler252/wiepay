@@ -9,7 +9,7 @@ function Order_place(array $customer, array $items, float $total, string $paymen
 
         $name = new DeliveryName((string) ($customer['name'] ?? ''));
         $email = new ReceiptEmail((string) ($customer['email'] ?? ''));
-        $phone = new Phone((string) ($customer['phone'] ?? ''));
+        $phone = new LoginPhone((string) ($customer['phone'] ?? ''));
         $address = new DeliveryAddress((string) ($customer['address'] ?? ''));
         $userId = isset($customer['user_id']) && $customer['user_id'] ? (int) $customer['user_id'] : null;
 
@@ -98,7 +98,7 @@ function Order_markPaid(PaymentReference $reference)
 
         do_action(new OrderPaidHook(
             (int) $order['id'],
-            $order['email'],
+            (string) $order['email'],
             (float) $order['total'],
             $order['payment_method'],
             $reference->value()
@@ -235,8 +235,8 @@ function Order_all(string $paymentStatus = '', string $fulfillmentStatus = '', i
 {
         $limit = (int) $limit;
         $sql = "SELECT orders.*,"
-            . " agent.name AS agent_name, agent.email AS agent_email,"
-            . " dispatcher.name AS dispatcher_name, dispatcher.email AS dispatcher_email"
+            . " agent.name AS agent_name, COALESCE(agent.email, agent.phone) AS agent_email,"
+            . " dispatcher.name AS dispatcher_name, COALESCE(dispatcher.email, dispatcher.phone) AS dispatcher_email"
             . " FROM orders"
             . " LEFT JOIN users AS agent ON agent.id = orders.assigned_agent_id"
             . " LEFT JOIN users AS dispatcher ON dispatcher.id = orders.assigned_dispatcher_id";
@@ -260,8 +260,8 @@ function Order_all(string $paymentStatus = '', string $fulfillmentStatus = '', i
 
         if ($search !== ''){
             $like = '%' . str_replace(['%', '_'], ['', ''], $search) . '%';
-            $where[] = "(orders.reference LIKE ? OR orders.name LIKE ? OR orders.email LIKE ?)";
-            array_push($params, $like, $like, $like);
+            $where[] = "(orders.reference LIKE ? OR orders.name LIKE ? OR orders.email LIKE ? OR orders.phone LIKE ?)";
+            array_push($params, $like, $like, $like, $like);
         }
 
         if (!empty($where)){
@@ -330,8 +330,8 @@ function Order_findDetailed(int $id)
 {
         return db_fetch(
             "SELECT orders.*,"
-            . " agent.name AS agent_name, agent.email AS agent_email,"
-            . " dispatcher.name AS dispatcher_name, dispatcher.email AS dispatcher_email"
+            . " agent.name AS agent_name, COALESCE(agent.email, agent.phone) AS agent_email,"
+            . " dispatcher.name AS dispatcher_name, COALESCE(dispatcher.email, dispatcher.phone) AS dispatcher_email"
             . " FROM orders"
             . " LEFT JOIN users AS agent ON agent.id = orders.assigned_agent_id"
             . " LEFT JOIN users AS dispatcher ON dispatcher.id = orders.assigned_dispatcher_id"
@@ -346,7 +346,7 @@ function Order_assignments(int $orderId, int $limit = 50)
 
         return db_fetch_all(
             "SELECT order_assignments.*,"
-            . " assignee.name AS assignee_name, assignee.email AS assignee_email,"
+            . " assignee.name AS assignee_name, COALESCE(assignee.email, assignee.phone) AS assignee_email,"
             . " assigner.name AS assigner_name"
             . " FROM order_assignments"
             . " LEFT JOIN users AS assignee ON assignee.id = order_assignments.assignee_id"
@@ -361,7 +361,7 @@ function Order_assignments(int $orderId, int $limit = 50)
 function Order_usersWithRole(string $roleSlug)
 {
         return db_fetch_all(
-            "SELECT users.id, users.name, users.email FROM users"
+            "SELECT users.id, users.name, COALESCE(users.email, users.phone) AS email FROM users"
             . " INNER JOIN roles ON roles.id = users.role_id"
             . " WHERE roles.slug = ? ORDER BY users.name ASC, users.id ASC",
             [$roleSlug]

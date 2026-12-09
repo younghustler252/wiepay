@@ -42,10 +42,10 @@ $start = !empty($quick) ? $quick[0] : $minimum;
     <a class="mb-5 flex items-center gap-3 rounded-2xl border border-brand-orange/40 bg-brand-orange/10 p-4 text-sm hover:no-underline"
        href="<?php echo url('/verify'); ?>">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange text-brand-orange-foreground">
-            <i class="fas fa-envelope-circle-check" aria-hidden="true"></i>
+            <i class="fas fa-mobile-screen" aria-hidden="true"></i>
         </span>
         <span class="min-w-0 flex-1">
-            <strong class="block text-foreground">Verify your email to use your wallet</strong>
+            <strong class="block text-foreground">Verify your phone number to use your wallet</strong>
             <span class="text-muted-foreground">Top ups and payments open as soon as the code is entered.</span>
         </span>
         <i class="fas fa-chevron-right text-xs text-muted-foreground" aria-hidden="true"></i>

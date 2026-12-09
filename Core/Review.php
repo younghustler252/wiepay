@@ -238,7 +238,7 @@ function Review_queue(string $status = '', int $limit = 60)
         $where = empty($conditions) ? '' : " WHERE " . implode(" AND ", $conditions);
 
         return db_fetch_all(
-            "SELECT product_reviews.*, users.name AS author_name, users.email AS author_email,"
+            "SELECT product_reviews.*, users.name AS author_name, COALESCE(users.email, users.phone) AS author_email,"
             . " products.name AS product_name, products.slug AS product_slug"
             . " FROM product_reviews"
             . " LEFT JOIN users ON users.id = product_reviews.user_id"

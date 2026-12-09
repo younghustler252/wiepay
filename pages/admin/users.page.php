@@ -63,7 +63,7 @@ $adminEmails = array_map(function ($a) { return $a['email']; }, $administrators)
             <div class="field mb-0"><label class="label" for="new_phone">Phone number</label>
                 <input class="input" id="new_phone" type="tel" name="phone" value="" required></div>
             <div class="field mb-0"><label class="label" for="new_email">Email</label>
-                <input class="input" id="new_email" type="email" name="email" value="" required></div>
+                <input class="input" id="new_email" type="email" name="email" value="" placeholder="Optional"></div>
             <div class="field mb-0"><label class="label" for="new_password">Password</label>
                 <input class="input" id="new_password" type="password" name="password" value="" autocomplete="new-password" required></div>
             <div class="field mb-0"><label class="label" for="new_role">Role</label>

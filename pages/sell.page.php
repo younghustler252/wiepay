@@ -33,7 +33,7 @@ $benefits = [
     ['fa-store', 'A counter for walk-ins', 'Sell in person with the built-in point of sale and give customers a receipt.'],
 ];
 $steps = [
-    ['Create an account', 'Name, email and a password. Confirm your email with a six digit code.'],
+    ['Create an account', 'Name, phone number and a password. Confirm your number with a six digit code.'],
     ['Apply with your KYC', 'Tell us about your business and upload a registration document. It takes about five minutes.'],
     ['We review, you list', 'A reviewer checks your details. Once approved, add products and start selling.'],
 ];

@@ -124,7 +124,7 @@ $renderOrder = function (array $order) use ($orderMeta) {
     </span>
     <div class="min-w-0 flex-1">
         <h1 class="m-0 truncate text-2xl font-extrabold tracking-tight text-primary sm:text-3xl">Hello, <?php echo htmlspecialchars($firstName); ?></h1>
-        <p class="m-0 truncate text-sm text-muted-foreground"><?php echo htmlspecialchars($account['email']); ?></p>
+        <p class="m-0 truncate text-sm text-muted-foreground"><?php echo htmlspecialchars($account['phone']); ?></p>
     </div>
     <?php if ($verified): ?>
         <span class="pill paid"><i class="fas fa-circle-check mr-1.5" aria-hidden="true"></i>Verified</span>
@@ -135,17 +135,17 @@ $renderOrder = function (array $order) use ($orderMeta) {
     <a class="mb-5 flex items-center gap-3 rounded-2xl border border-brand-orange/40 bg-brand-orange/10 p-4 text-sm hover:no-underline"
        href="<?php echo url('/verify'); ?>">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange text-brand-orange-foreground">
-            <i class="fas fa-envelope-circle-check" aria-hidden="true"></i>
+            <i class="fas fa-mobile-screen" aria-hidden="true"></i>
         </span>
         <span class="min-w-0 flex-1">
-            <strong class="block text-foreground">Verify your email address</strong>
+            <strong class="block text-foreground">Verify your phone number</strong>
             <span class="text-muted-foreground">Your wallet and selling stay locked until you enter the code.</span>
         </span>
         <i class="fas fa-chevron-right text-xs text-muted-foreground" aria-hidden="true"></i>
     </a>
 <?php endif; ?>
 
-<?php if ($verified && (trim((string) $account['phone']) === '' || trim((string) $account['address']) === '')): ?>
+<?php if ($verified && trim((string) $account['address']) === ''): ?>
     <a class="mb-5 flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm hover:no-underline"
        href="#details">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -153,7 +153,7 @@ $renderOrder = function (array $order) use ($orderMeta) {
         </span>
         <span class="min-w-0 flex-1">
             <strong class="block text-foreground">Add your delivery details</strong>
-            <span class="text-muted-foreground">A phone number and address make checkout one tap faster.</span>
+            <span class="text-muted-foreground">An address makes checkout one tap faster.</span>
         </span>
         <i class="fas fa-chevron-right text-xs text-muted-foreground" aria-hidden="true"></i>
     </a>
@@ -327,6 +327,17 @@ $renderOrder = function (array $order) use ($orderMeta) {
                 <label class="label" for="phone">Phone (used to sign in)</label>
                 <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel" required
                        value="<?php echo htmlspecialchars($account['phone']); ?>">
+            </div>
+
+            <div class="field">
+                <label class="label" for="current_password">Current password <span class="font-normal text-muted-foreground">(only to change your number)</span></label>
+                <input class="input" id="current_password" type="password" name="current_password" autocomplete="current-password">
+            </div>
+
+            <div class="field">
+                <label class="label" for="email">Email <span class="font-normal text-muted-foreground">(optional)</span></label>
+                <input class="input" id="email" type="email" name="email" autocomplete="email"
+                       value="<?php echo htmlspecialchars((string) $account['email']); ?>">
             </div>
 
             <div class="field">

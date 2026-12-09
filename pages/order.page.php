@@ -92,10 +92,12 @@ $signedIn = User_id() > 0;
                         <dd class="m-0 min-w-0 text-foreground"><?php echo htmlspecialchars($order['phone']); ?></dd>
                     </div>
                 <?php endif; ?>
+                <?php if (!empty($order['email'])): ?>
                 <div class="flex items-start gap-3">
                     <dt class="mt-0.5 w-4 shrink-0 text-center text-muted-foreground"><i class="fas fa-envelope" aria-hidden="true"></i><span class="sr-only">Email</span></dt>
                     <dd class="m-0 min-w-0 break-words text-foreground"><?php echo htmlspecialchars($order['email']); ?></dd>
                 </div>
+                <?php endif; ?>
             </dl>
         </section>
 

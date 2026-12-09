@@ -165,7 +165,7 @@ function Store_charge(array $merchant, WalletCode $code)
         $account = Store_customerFor($code);
 
         if (!User_isVerified($account)){
-            throw new Exception("That customer has not verified their email address yet, so their wallet is not spendable");
+            throw new Exception("That customer has not verified their phone number yet, so their wallet is not spendable");
         }
 
         $total = 0.0;
@@ -198,7 +198,7 @@ function Store_charge(array $merchant, WalletCode $code)
         $customer = [
             'user_id' => (int) $account['id'],
             'name' => $account['name'],
-            'email' => $account['email'],
+            'email' => (string) $account['email'],
             'phone' => (string) $account['phone'],
             // Nothing is being delivered. Where the goods changed hands is the
             // counter, so that is what the order records.
@@ -233,7 +233,7 @@ function Store_charge(array $merchant, WalletCode $code)
             (int) $account['id'],
             $reference->value(),
             $total,
-            $account['email']
+            (string) $account['email']
         ));
 
         return [

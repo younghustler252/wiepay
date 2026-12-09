@@ -17,7 +17,7 @@ admin_start($data);
 $statusLabel = $statuses[$application['status']] ?? $application['status'];
 $rows = [
     ['Owner', $application['owner_name']],
-    ['Email', $application['owner_email'], 'mailto:' . $application['owner_email']],
+    ['Contact', $application['owner_email'], (strpos($application['owner_email'], '@') !== false ? 'mailto:' : 'tel:') . $application['owner_email']],
     ['Phone', (string) ($application['business_phone'] ?: '')],
     ['Registration', (string) ($application['registration_number'] ?: '')],
     ['Address', (string) $application['business_address']],

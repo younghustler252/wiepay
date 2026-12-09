@@ -34,7 +34,7 @@ function MailModule_testEmail()
         $to = trim((string) (get_request_param('to') ?? ''));
 
         if ($to === '' && $account !== null){
-            $to = $account['email'];
+            $to = (string) $account['email'];
         }
 
         $app = load_config('app');
@@ -65,54 +65,20 @@ function MailModule_emailFor(int $userId)
 {
         $account = User_findById($userId);
 
-        return $account === null ? '' : $account['email'];
+        return $account === null ? '' : (string) $account['email'];
     }
 
 function MailModule_UserRegisteredHook(UserRegisteredHook $userRegisteredHook)
 {
+        if ($userRegisteredHook->email === ''){
+            return;
+        }
+
         Mailer_send(
             new Email($userRegisteredHook->email),
             new EmailSubject('Welcome to ' . MailModule_platform()),
             "Hello {$userRegisteredHook->name},\n\nYour account is ready. "
             . "You can shop, top up your wallet, or apply to sell with us.\n"
-        );
-    }
-
-// The code only exists in the clear inside this event, which is why the// message is built here rather than anywhere it could be stored or logged.
-function MailModule_VerificationCodeIssuedHook(VerificationCodeIssuedHook $verificationCodeIssuedHook)
-{
-        $minutes = (int) round((strtotime($verificationCodeIssuedHook->expiresAt) - time()) / 60);
-        $minutes = $minutes > 0 ? $minutes : 1;
-
-        if ($verificationCodeIssuedHook->purpose == 'password_reset'){
-            $subject = 'Your ' . MailModule_platform() . ' password reset code';
-            $opening = "Somebody, hopefully you, asked to set a new password on your account.";
-            $closing = "If it was not you, ignore this email and nothing changes.";
-        } else {
-            $subject = 'Your ' . MailModule_platform() . ' verification code';
-            $opening = "Use this code to verify your email address and finish setting up your account.";
-            $closing = "If you did not create an account, ignore this email.";
-        }
-
-        Mailer_send(
-            new Email($verificationCodeIssuedHook->email),
-            new EmailSubject($subject),
-            "Hello {$verificationCodeIssuedHook->name},\n\n"
-            . $opening . "\n\n"
-            . "    {$verificationCodeIssuedHook->code}\n\n"
-            . "It works once and expires in {$minutes} minutes.\n\n"
-            . $closing . "\n"
-        );
-    }
-
-function MailModule_PasswordChangedHook(PasswordChangedHook $passwordChangedHook)
-{
-        Mailer_send(
-            new Email($passwordChangedHook->email),
-            new EmailSubject('Your ' . MailModule_platform() . ' password was changed'),
-            "Hello {$passwordChangedHook->name},\n\nYour password has just been changed"
-            . ($passwordChangedHook->changedBy === $passwordChangedHook->id ? "" : " by an administrator")
-            . ".\n\nIf you were not expecting this, reply to this email straight away.\n"
         );
     }
 
@@ -139,6 +105,10 @@ function MailModule_WalletRedeemedHook(WalletRedeemedHook $walletRedeemedHook)
 
 function MailModule_OrderPaidHook(OrderPaidHook $orderPaidHook)
 {
+        if ($orderPaidHook->email === ''){
+            return;
+        }
+
         Mailer_send(
             new Email($orderPaidHook->email),
             new EmailSubject('Your ' . MailModule_platform() . ' order is paid'),
@@ -155,7 +125,7 @@ function MailModule_MerchantAppliedHook(MerchantAppliedHook $merchantAppliedHook
         Mailer_send(
             new Email(Mailer_fromAddress()),
             new EmailSubject('A KYC application is waiting for review'),
-            "{$merchantAppliedHook->businessName} ({$merchantAppliedHook->email}) has applied to sell.\n\n"
+            "{$merchantAppliedHook->businessName} has applied to sell.\n\n"
             . "Review it in the back office under KYC applications.\n"
         );
     }

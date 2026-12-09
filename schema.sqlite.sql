@@ -50,20 +50,19 @@ CREATE UNIQUE INDEX role_permissions_unique ON role_permissions (role_id, permis
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
+    email TEXT NULL UNIQUE,
     password TEXT NOT NULL,
-    phone TEXT NOT NULL DEFAULT '',
-    login_phone TEXT NULL,
+    phone TEXT NOT NULL,
     address TEXT NOT NULL DEFAULT '',
     wallet_balance NUMERIC NOT NULL DEFAULT 0,
     wallet_code TEXT NULL UNIQUE,
-    email_verified_at TEXT NULL,
+    phone_verified_at TEXT NULL,
     role_id INTEGER NULL,
     created_at TEXT NOT NULL
 );
 
 CREATE INDEX users_role_id_index ON users (role_id);
-CREATE UNIQUE INDEX users_login_phone_unique ON users (login_phone);
+CREATE UNIQUE INDEX users_phone_unique ON users (phone);
 
 CREATE TABLE verification_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

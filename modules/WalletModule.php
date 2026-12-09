@@ -115,7 +115,7 @@ function WalletModule_topup()
         try {
             $topup = Wallet_startPaystackTopup(
                 (int) $account['id'],
-                new Email($account['email']),
+                Paystack_email((string) $account['email'], $account['phone']),
                 new TopupAmount($amount)
             );
             redirect($topup['url']);
