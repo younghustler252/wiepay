@@ -52,6 +52,13 @@ payments" as on, so wallet top-ups and card checkout complete without ever reach
 Paystack. Without it the switch is recorded as off, which is the right default for a
 real deployment. Either way you can change it afterwards at `/admin/settings`.
 
+## Signing in
+
+Accounts sign in with a phone number (Nigerian mobile, in any of `0803…`, `803…`,
+`+234803…` form) and a password. Email also works, for accounts that have no number
+yet. Verification codes and password resets still go to email. `install.php` prints
+the number it gave each test account.
+
 ## Test accounts
 
 `install.php` prints these at the end of every run, and creates them all in the same

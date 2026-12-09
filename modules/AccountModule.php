@@ -38,26 +38,29 @@ function AccountModule_registerForm()
         return [
             'flash' => take_flash(),
             'email' => (string) (get_request_param('email') ?? ''),
+            'phone' => (string) (get_request_param('phone') ?? ''),
         ];
     }
 
 function AccountModule_register()
 {
         $email = (string) (get_request_param('email') ?? '');
+        $phone = (string) (get_request_param('phone') ?? '');
 
         try {
             $password = new Password((string) (get_request_param('password') ?? ''));
             $emailValue = new Email($email);
+            $phoneValue = new LoginPhone($phone);
 
             User_register(
                 new Name((string) (get_request_param('name') ?? '')),
                 $emailValue,
                 $password,
-                new Phone((string) (get_request_param('phone') ?? '')),
+                $phoneValue,
                 new Address((string) (get_request_param('address') ?? ''))
             );
 
-            $account = User_login($emailValue, $password);
+            $account = User_login($phoneValue, $password);
 
             // The account exists either way. If the code could not be issued the
             // verify page says so and offers to send another, which is a better
@@ -73,7 +76,7 @@ function AccountModule_register()
             redirect('/verify');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/register?email=' . urlencode($email));
+            redirect('/register?email=' . urlencode($email) . '&phone=' . urlencode($phone));
         }
     }
 
@@ -195,7 +198,7 @@ function AccountModule_reset()
             );
 
             set_flash('Your password is changed. Sign in with it.', 'success');
-            redirect('/login?email=' . urlencode($emailValue->value()));
+            redirect('/login?login=' . urlencode($emailValue->value()));
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
             redirect('/reset?email=' . urlencode($email));
@@ -210,14 +213,14 @@ function AccountModule_loginForm()
 
         return [
             'flash' => take_flash(),
-            'email' => (string) (get_request_param('email') ?? ''),
+            'login' => (string) (get_request_param('login') ?? ''),
             'next' => local_path((string) (get_request_param('next') ?? ''), '/account'),
         ];
     }
 
 function AccountModule_login()
 {
-        $email = (string) (get_request_param('email') ?? '');
+        $login = trim((string) (get_request_param('login') ?? ''));
         // Where to land when nothing asked for a particular page: staff go to the
         // back office, approved sellers to their store, everyone else to their account.
         // The form always carries /account as its default, which means "no preference".
@@ -229,18 +232,18 @@ function AccountModule_login()
 
         try {
             $account = User_login(
-                new Email($email),
+                strpos($login, '@') !== false ? new Email($login) : new LoginPhone($login),
                 new Password((string) (get_request_param('password') ?? ''))
             );
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/login?email=' . urlencode($email));
+            redirect('/login?login=' . urlencode($login));
             return;
         }
 
         if ($account === null){
-            set_flash('That email and password do not match an account', 'error');
-            redirect('/login?email=' . urlencode($email));
+            set_flash('Those sign in details do not match an account', 'error');
+            redirect('/login?login=' . urlencode($login));
             return;
         }
 
@@ -382,7 +385,7 @@ function AccountModule_update()
             User_updateProfile(
                 (int) $account['id'],
                 new Name((string) (get_request_param('name') ?? '')),
-                new Phone((string) (get_request_param('phone') ?? '')),
+                new LoginPhone((string) (get_request_param('phone') ?? '')),
                 new Address((string) (get_request_param('address') ?? ''))
             );
             set_flash('Your details are saved', 'success');

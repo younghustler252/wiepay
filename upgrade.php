@@ -7,8 +7,8 @@
 // fresh clone and the wrong thing for a database with real orders in it. This
 // reads the same schema file and adds only what is missing: tables that were
 // declared after the database was built, and columns that were added to tables
-// that already exist. Nothing is dropped, renamed or retyped, and no row is
-// touched, so running it twice is the same as running it once.
+// that already exist. Nothing is dropped, renamed or retyped, and the only rows
+// written are empty sign in numbers, so running it twice is the same as running it once.
 //
 // What it deliberately does not do: notice a column whose type or default
 // changed, or one that was removed. Those need a decision about the data in
@@ -234,6 +234,42 @@ function upgrade_declarations()
     return $added + $granted + $settings;
 }
 
+// Accounts made before phone sign in have their number only as free text. Copy
+// over each one that is a usable mobile and that no other account shares; the
+// rest sign in with email until they save a number.
+function upgrade_login_phones(string $driver)
+{
+    require_once 'ValueObjects/LoginPhone.php';
+
+    // MySQL declares indexes inside CREATE TABLE, so an existing table lacks it.
+    if ($driver != 'sqlite' && !in_array('users_login_phone_unique', upgrade_existing_indexes($driver, 'users'))) {
+        db_query("CREATE UNIQUE INDEX users_login_phone_unique ON users (login_phone)");
+    }
+
+    $holders = [];
+    foreach (db_fetch_all("SELECT id, phone, login_phone FROM users") as $row) {
+        try {
+            $phone = new LoginPhone((string) ($row['login_phone'] ?: $row['phone']));
+        } catch (Exception $e) {
+            continue;
+        }
+
+        $holders[$phone->value()][] = $row;
+    }
+
+    $filled = 0;
+    foreach ($holders as $number => $rows) {
+        if (count($rows) == 1 && empty($rows[0]['login_phone'])) {
+            db_query("UPDATE users SET login_phone = ? WHERE id = ?", [(string) $number, (int) $rows[0]['id']]);
+            $filled++;
+        }
+    }
+
+    echo "Sign in numbers: {$filled} filled from existing phone numbers\n";
+
+    return $filled;
+}
+
 try {
     echo "Driver: {$driver}\n";
     echo "Schema: {$schemaFile}\n";
@@ -295,13 +331,15 @@ try {
     }
 
     echo "\n" . count($addedTables) . " table(s), " . count($addedColumns) . " column(s) and "
-        . count($addedIndexes) . " index(es) added. No row was touched.\n";
+        . count($addedIndexes) . " index(es) added.\n";
+
+    $filled = upgrade_login_phones($driver);
 
     // Done after the tables, because a module declaring a permission may be the
     // same module whose table was just created.
     $declarations = upgrade_declarations();
 
-    if (empty($addedTables) && empty($addedColumns) && empty($addedIndexes) && $declarations == 0) {
+    if (empty($addedTables) && empty($addedColumns) && empty($addedIndexes) && $declarations == 0 && $filled == 0) {
         echo "\nNothing to do: the database already matches the schema and what the modules declare.\n";
     }
 } catch (Exception $e) {

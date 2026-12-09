@@ -35,7 +35,7 @@ fe_start($data);
     <div class="card sm:p-8 lg:p-10">
         <?php load_template('components/steps', ['steps' => ['Account', 'Verify email'], 'current' => 0], ''); ?>
         <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Create your account</h1>
-        <p class="muted mt-2 text-sm">Three details. Delivery information can wait until you check out.</p>
+        <p class="muted mt-2 text-sm">Four details. Delivery information can wait until you check out.</p>
 
         <form id="register-form" class="mt-7" method="POST" action="<?php echo url('/register'); ?>" novalidate>
             <?php csrf_field(); ?>
@@ -45,6 +45,14 @@ fe_start($data);
                 <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="name" type="text" name="name" required minlength="2"
                        autocomplete="name" aria-describedby="name-error" autofocus>
                 <p id="name-error" class="mt-1.5 hidden text-xs font-semibold text-destructive" role="alert"></p>
+            </div>
+
+            <div class="field">
+                <label class="label" for="phone">Phone number</label>
+                <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="phone" type="tel" name="phone" required
+                       autocomplete="tel" inputmode="tel" placeholder="0803 123 4567" aria-describedby="phone-error"
+                       value="<?php echo htmlspecialchars($phone); ?>">
+                <p id="phone-error" class="mt-1.5 hidden text-xs font-semibold text-destructive" role="alert"></p>
             </div>
 
             <div class="field">
@@ -105,6 +113,7 @@ fe_start($data);
         ];
         var messages = {
             name: { valueMissing: 'Enter your full name.', tooShort: 'Use at least 2 characters.' },
+            phone: { valueMissing: 'Enter your phone number.' },
             email: { valueMissing: 'Enter your email address.', typeMismatch: 'Enter a valid email address, like name@example.com.' },
             password: { valueMissing: 'Create a password.', tooShort: 'Use at least 8 characters.' }
         };

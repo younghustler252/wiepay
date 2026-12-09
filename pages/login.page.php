@@ -42,14 +42,15 @@ fe_start($data);
             <input type="hidden" name="next" value="<?php echo htmlspecialchars($next); ?>">
 
             <div class="field">
-                <label class="label" for="email">Email address</label>
+                <label class="label" for="login">Phone number</label>
                 <div class="relative">
-                    <i class="fas fa-envelope pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                    <input class="input pl-11" id="email" type="email" name="email" required
-                           autocomplete="email" inputmode="email"
-                           placeholder="Enter your email"
-                           value="<?php echo htmlspecialchars($email); ?>">
+                    <i class="fas fa-phone pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
+                    <input class="input pl-11" id="login" type="text" name="login" required
+                           autocomplete="username"
+                           placeholder="0803 123 4567"
+                           value="<?php echo htmlspecialchars($login); ?>">
                 </div>
+                <p class="mt-1.5 mb-0 text-xs text-muted-foreground">No number on your account yet? Enter your email instead.</p>
             </div>
 
             <div class="field">

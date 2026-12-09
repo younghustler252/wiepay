@@ -53,6 +53,7 @@ CREATE TABLE users (
     email TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
     phone TEXT NOT NULL DEFAULT '',
+    login_phone TEXT NULL,
     address TEXT NOT NULL DEFAULT '',
     wallet_balance NUMERIC NOT NULL DEFAULT 0,
     wallet_code TEXT NULL UNIQUE,
@@ -62,6 +63,7 @@ CREATE TABLE users (
 );
 
 CREATE INDEX users_role_id_index ON users (role_id);
+CREATE UNIQUE INDEX users_login_phone_unique ON users (login_phone);
 
 CREATE TABLE verification_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

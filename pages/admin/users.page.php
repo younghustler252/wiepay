@@ -60,6 +60,8 @@ $adminEmails = array_map(function ($a) { return $a['email']; }, $administrators)
             <?php csrf_field(); ?>
             <div class="field mb-0"><label class="label" for="new_name">Name</label>
                 <input class="input" id="new_name" type="text" name="name" value="" required></div>
+            <div class="field mb-0"><label class="label" for="new_phone">Phone number</label>
+                <input class="input" id="new_phone" type="tel" name="phone" value="" required></div>
             <div class="field mb-0"><label class="label" for="new_email">Email</label>
                 <input class="input" id="new_email" type="email" name="email" value="" required></div>
             <div class="field mb-0"><label class="label" for="new_password">Password</label>

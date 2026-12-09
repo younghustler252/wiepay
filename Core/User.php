@@ -1,25 +1,24 @@
 <?php
 
-function User_register(Name $name, Email $email, Password $password, ?Phone $phone = null, ?Address $address = null)
+function User_register(Name $name, Email $email, Password $password, LoginPhone $phone, ?Address $address = null)
 {
         if (User_findByEmail($email)){
             throw new Exception("That email address already has an account");
         }
 
-        if ($phone === null){
-            $phone = new Phone();
-        }
+        User_guardPhoneFree($phone);
 
         if ($address === null){
             $address = new Address();
         }
 
         db_query(
-            "INSERT INTO users (name, email, password, phone, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (name, email, password, phone, login_phone, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $name->value(),
                 $email->value(),
                 password_hash($password->value(), PASSWORD_DEFAULT),
+                $phone->value(),
                 $phone->value(),
                 $address->value(),
                 0,
@@ -43,6 +42,7 @@ function User_register(Name $name, Email $email, Password $password, ?Phone $pho
 function User_createAccount(Name $name,
         Email $email,
         Password $password,
+        LoginPhone $phone,
         string $roleSlug,
         bool $emergency = false,
         ?EmergencyReason $reason = null)
@@ -55,7 +55,7 @@ function User_createAccount(Name $name,
             Access_guardSingleAdmin(0, $emergency, $reason);
         }
 
-        $id = User_register($name, $email, $password);
+        $id = User_register($name, $email, $password, $phone);
         Access_assignRoleBySlug($id, $roleSlug, $emergency, $reason);
 
         return $id;
@@ -180,9 +180,13 @@ function User_resetPasswordWithCode(Email $email, VerificationCode $code, Passwo
         return User_findById((int) $account['id']);
     }
 
-function User_login(Email $email, Password $password)
+// The phone number is the usual way in. Email still works, so an account that
+// has no usable number yet is not locked out.
+function User_login(LoginPhone|Email $identifier, Password $password)
 {
-        $user = User_findByEmail($email);
+        $user = $identifier instanceof LoginPhone
+            ? User_findByPhone($identifier)
+            : User_findByEmail($identifier);
 
         if (!$user || !password_verify($password->value(), $user['password'])){
             return null;
@@ -193,7 +197,7 @@ function User_login(Email $email, Password $password)
         // A token issued before sign in must not stay valid afterwards.
         Csrf_rotate();
 
-        do_action(new UserLoggedInHook($email->value(), $password->value(), (int) $user['id']));
+        do_action(new UserLoggedInHook($user['email'], $password->value(), (int) $user['id']));
 
         return $user;
     }
@@ -230,16 +234,35 @@ function User_findByEmail(Email $email)
         return db_fetch("SELECT * FROM users WHERE email = ?", [$email->value()]);
     }
 
+function User_findByPhone(LoginPhone $phone)
+{
+        return db_fetch("SELECT * FROM users WHERE login_phone = ?", [$phone->value()]);
+    }
+
+// One number, one account. $exceptId lets an account keep its own.
+function User_guardPhoneFree(LoginPhone $phone, int $exceptId = 0)
+{
+        $holder = User_findByPhone($phone);
+
+        if ($holder !== null && (int) $holder['id'] !== $exceptId){
+            throw new Exception("That phone number already has an account");
+        }
+
+        return true;
+    }
+
 function User_findById(int $id)
 {
         return db_fetch("SELECT * FROM users WHERE id = ?", [$id]);
     }
 
-function User_updateProfile(int $id, Name $name, Phone $phone, Address $address)
+function User_updateProfile(int $id, Name $name, LoginPhone $phone, Address $address)
 {
+        User_guardPhoneFree($phone, $id);
+
         db_query(
-            "UPDATE users SET name = ?, phone = ?, address = ? WHERE id = ?",
-            [$name->value(), $phone->value(), $address->value(), $id]
+            "UPDATE users SET name = ?, phone = ?, login_phone = ?, address = ? WHERE id = ?",
+            [$name->value(), $phone->value(), $phone->value(), $address->value(), $id]
         );
 
         return User_findById($id);

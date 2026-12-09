@@ -63,6 +63,9 @@ CREATE TABLE users (
     email VARCHAR(190) NOT NULL,
     password VARCHAR(255) NOT NULL,
     phone VARCHAR(40) NOT NULL DEFAULT '',
+    -- The number the account signs in with, as +234... Null for an account
+    -- that has not given a usable one yet.
+    login_phone VARCHAR(20) NULL,
     address VARCHAR(255) NOT NULL DEFAULT '',
     wallet_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     -- What a wallet is called when it is pointed at from outside the account:
@@ -76,6 +79,7 @@ CREATE TABLE users (
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY users_email_unique (email),
+    UNIQUE KEY users_login_phone_unique (login_phone),
     UNIQUE KEY users_wallet_code_unique (wallet_code),
     KEY users_role_id_index (role_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

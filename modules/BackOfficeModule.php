@@ -260,6 +260,7 @@ function BackOfficeModule_createUser()
                 new Name((string) (get_request_param('name') ?? '')),
                 new Email((string) (get_request_param('email') ?? '')),
                 new Password((string) (get_request_param('password') ?? '')),
+                new LoginPhone((string) (get_request_param('phone') ?? '')),
                 $role,
                 $emergency,
                 $reason

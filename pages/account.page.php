@@ -324,8 +324,8 @@ $renderOrder = function (array $order) use ($orderMeta) {
             </div>
 
             <div class="field">
-                <label class="label" for="phone">Phone</label>
-                <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel"
+                <label class="label" for="phone">Phone (used to sign in)</label>
+                <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel" required
                        value="<?php echo htmlspecialchars($account['phone']); ?>">
             </div>
 
