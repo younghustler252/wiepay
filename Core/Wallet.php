@@ -214,8 +214,18 @@ function Wallet_completeTopup(PaymentReference $reference)
 
         $opened = db_begin_transaction();
         try {
-            db_query("UPDATE wallet_transactions SET status = ? WHERE reference = ? AND status = ?", ['success', $reference->value(), 'pending']);
-            db_query("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", [$amount, $userId]);
+            // Claim the top up first and credit only if this call is the one
+            // that moved it to success, so a repeated or simultaneous callback
+            // adds nothing. A top up marked failed can still be claimed once:
+            // the gateway may confirm a payment finished after an early check.
+            $claimed = db_query(
+                "UPDATE wallet_transactions SET status = ? WHERE reference = ? AND status IN (?, ?)",
+                ['success', $reference->value(), 'pending', 'failed']
+            )->rowCount() === 1;
+
+            if ($claimed){
+                db_query("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", [$amount, $userId]);
+            }
             if ($opened){
                 db_commit();
             }
@@ -227,6 +237,14 @@ function Wallet_completeTopup(PaymentReference $reference)
         }
 
         $balance = Wallet_balance($userId);
+
+        if (!$claimed){
+            return [
+                'amount' => $amount,
+                'balance' => $balance,
+                'already_applied' => true,
+            ];
+        }
 
         do_action(new WalletToppedUpHook($userId, $amount, $reference->value(), $balance));
 
