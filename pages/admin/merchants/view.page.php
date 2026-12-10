@@ -17,6 +17,8 @@ admin_start($data);
 $statusLabel = $statuses[$application['status']] ?? $application['status'];
 $rows = [
     ['Owner', $application['owner_name']],
+    ['Sells as', Merchant_sellerTypes()[$application['seller_type']] ?? $application['seller_type']],
+    ['Payout account', Wallet_payoutAccountReady($payout) ? $payout['bank_name'] . ' · ' . $payout['account_number'] . ' · ' . $payout['account_name'] : 'Not saved'],
     ['Contact', $application['owner_email'], (strpos($application['owner_email'], '@') !== false ? 'mailto:' : 'tel:') . $application['owner_email']],
     ['Phone', (string) ($application['business_phone'] ?: '')],
     ['Registration', (string) ($application['registration_number'] ?: '')],

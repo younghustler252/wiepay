@@ -14,10 +14,11 @@ $platform = (load_config('app')['name'] ?? 'WiePay');
 $hold = rtrim(rtrim(number_format($holdDays, 2, '.', ''), '0'), '.');
 $status = $application['status'] ?? null;
 
-// One primary action, whoever is looking.
-if (!$loggedIn) {
-    $cta = ['Create your seller account', url('/register')];
-    $second = ['I already have an account', url('/login?next=/sell/apply')];
+// One primary action, whoever is looking. A customer is offered a seller
+// account too: it is separate from the one they shop with.
+if (!$isSeller) {
+    $cta = ['Create your seller account', url('/seller/register')];
+    $second = ['Seller sign in', url('/seller/login')];
 } elseif ($application === null) {
     $cta = ['Start your application', url('/sell/apply')];
     $second = null;
@@ -33,12 +34,14 @@ $benefits = [
     ['fa-store', 'A counter for walk-ins', 'Sell in person with the built-in point of sale and give customers a receipt.'],
 ];
 $steps = [
-    ['Create an account', 'Name, phone number and a password. Confirm your number with a six digit code.'],
-    ['Apply with your KYC', 'Tell us about your business and upload a registration document. It takes about five minutes.'],
+    ['Create a seller account', 'Name, phone number and a password. Confirm your number with a six digit code.'],
+    ['Apply', 'Send your ID and bank account. Registered businesses add their CAC number and certificate.'],
     ['We review, you list', 'A reviewer checks your details. Once approved, add products and start selling.'],
 ];
 $faq = [
-    ['Who can sell?', 'Any registered business or individual trader who can provide a valid ID or registration document.'],
+    ['Who can sell?', 'Individual traders and registered businesses. Everyone gives an ID and a bank account; businesses also give their CAC registration.'],
+    ['Can I shop with my seller account?', 'No. A seller account only sells. To buy, create a customer account; the same phone number works.'],
+    ['What does it cost?', $commission > 0 ? 'We keep ' . rtrim(rtrim(number_format($commission, 2, '.', ''), '0'), '.') . '% of each sale. The rest is yours.' : 'There is no commission on sales at the moment.'],
     ['How long does review take?', 'Applications are checked by a person. You will see the status on your store page as soon as it changes.'],
     ['When do I get paid?', 'Each order settles to your wallet ' . $hold . ' day' . (abs($holdDays - 1.0) < 0.001 ? '' : 's') . ' after it is delivered. From the wallet you can withdraw to your bank account.'],
     ['What are my documents used for?', 'Only you and our reviewers can open them. They are used to verify your business and nothing else.'],

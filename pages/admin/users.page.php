@@ -98,7 +98,7 @@ $adminEmails = array_map(function ($a) { return $a['email']; }, $administrators)
                         <?php load_template('components/avatar', ['name' => $person['name'], 'size' => 'md'], ''); ?>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-sm font-semibold"><?php echo htmlspecialchars($person['name']); ?></span>
-                            <span class="block truncate text-xs text-muted-foreground"><?php echo htmlspecialchars($person['email']); ?></span>
+                            <span class="block truncate text-xs text-muted-foreground"><?php echo htmlspecialchars($person['email']); ?><?php echo $person['account_type'] == 'seller' ? ' &middot; Seller account' : ''; ?></span>
                         </span>
                         <span class="hidden text-xs text-muted-foreground sm:block">Joined <?php echo htmlspecialchars(date('j M Y', strtotime($person['created_at']))); ?></span>
                         <span class="pill <?php echo $slug === 'administrator' ? 'active' : ''; ?>"><?php echo htmlspecialchars($roleNames[$slug] ?? $slug); ?></span>

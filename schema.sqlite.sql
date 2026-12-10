@@ -50,9 +50,10 @@ CREATE UNIQUE INDEX role_permissions_unique ON role_permissions (role_id, permis
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    email TEXT NULL UNIQUE,
+    email TEXT NULL,
     password TEXT NOT NULL,
     phone TEXT NOT NULL,
+    account_type TEXT NOT NULL DEFAULT 'customer',
     address TEXT NOT NULL DEFAULT '',
     wallet_balance NUMERIC NOT NULL DEFAULT 0,
     wallet_code TEXT NULL UNIQUE,
@@ -62,7 +63,8 @@ CREATE TABLE users (
 );
 
 CREATE INDEX users_role_id_index ON users (role_id);
-CREATE UNIQUE INDEX users_phone_unique ON users (phone);
+CREATE UNIQUE INDEX users_phone_unique ON users (phone, account_type);
+CREATE UNIQUE INDEX users_email_unique ON users (email, account_type);
 
 CREATE TABLE verification_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +82,7 @@ CREATE INDEX verification_codes_open_index ON verification_codes (user_id, purpo
 CREATE TABLE merchants (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL UNIQUE,
+    seller_type TEXT NOT NULL DEFAULT 'individual',
     business_name TEXT NOT NULL,
     registration_number TEXT NOT NULL DEFAULT '',
     business_address TEXT NOT NULL,
@@ -260,6 +263,9 @@ CREATE TABLE merchant_settlements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     merchant_id INTEGER NOT NULL,
     order_id INTEGER NOT NULL,
+    gross_amount NUMERIC NOT NULL DEFAULT 0,
+    commission_rate NUMERIC NOT NULL DEFAULT 0,
+    commission_amount NUMERIC NOT NULL DEFAULT 0,
     amount NUMERIC NOT NULL,
     status TEXT NOT NULL,
     delivered_at TEXT NOT NULL,

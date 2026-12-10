@@ -27,6 +27,10 @@ function Checkout_summary()
 // $options carries the answers a payment method asked for on the checkout// form, keyed by the field names it declared through PaymentMethodFilter.
 function Checkout_process(array $customer, string $paymentMethod, array $options = [])
 {
+    if (!empty($customer['user_id']) && User_isSeller((int) $customer['user_id'])) {
+        throw new Exception("Seller accounts cannot buy");
+    }
+
     $summary = Checkout_summary();
 
     if (empty($summary['items'])) {

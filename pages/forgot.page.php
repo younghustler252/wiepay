@@ -41,7 +41,7 @@ fe_start($data);
             Give us the number on the account and we will text a code that lets you set a new password.
         </p>
 
-        <form id="forgot-form" class="mt-8" method="POST" action="<?php echo url('/forgot'); ?>">
+        <form id="forgot-form" class="mt-8" method="POST" action="<?php echo url($base . '/forgot'); ?>">
             <?php csrf_field(); ?>
 
             <div class="field">
@@ -60,7 +60,7 @@ fe_start($data);
 
         <p class="mt-6 text-center text-sm text-muted-foreground">
             Remembered it?
-            <a class="font-bold text-primary hover:underline" href="<?php echo url('/login'); ?>">Sign in</a>
+            <a class="font-bold text-primary hover:underline" href="<?php echo url($base . '/login'); ?>">Sign in</a>
         </p>
     </div>
 </div>

@@ -71,7 +71,11 @@ $short = function ($v) { return preg_replace('/\.00$/', '', format_money((float)
                             </span>
                         </span>
                     </span>
-                    <span class="text-right font-extrabold tracking-tight amount lg:col-start-2"><?php echo format_money((float) $row['amount']); ?></span>
+                    <span class="text-right font-extrabold tracking-tight amount lg:col-start-2"><?php echo format_money((float) $row['amount']); ?>
+                        <?php if ((float) $row['commission_amount'] > 0): ?>
+                            <span class="block text-xs font-normal text-muted-foreground">after <?php echo format_money((float) $row['commission_amount']); ?> commission</span>
+                        <?php endif; ?>
+                    </span>
                     <span class="col-span-2 pl-[3.25rem] text-xs text-muted-foreground lg:col-span-1 lg:col-start-3 lg:pl-0">
                         Delivered <?php echo htmlspecialchars(date('j M', strtotime($row['delivered_at']))); ?>
                         &middot; due <strong class="text-foreground"><?php echo htmlspecialchars(date('j M, g:ia', strtotime($row['due_at']))); ?></strong>

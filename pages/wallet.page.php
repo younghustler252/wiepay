@@ -14,6 +14,7 @@ extract($data);
 fe_start($data);
 ?>
 <?php
+$isSellerWallet = User_isSeller($account);
 $symbol = trim(preg_replace('/[0-9.,\s]/', '', format_money(0)));
 
 $kinds = [
@@ -35,7 +36,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
 
 <?php load_template('components/page_header', [
     'title' => 'Wallet',
-    'subtitle' => 'Top up, pay for orders and withdraw to your bank',
+    'subtitle' => $isSellerWallet ? 'Your earnings, ready to withdraw to your bank' : 'Top up, pay for orders and withdraw to your bank',
 ], ''); ?>
 
 <?php if (!$verified): ?>
@@ -63,7 +64,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
             'label' => 'Available balance',
             'balance' => $balance,
             'actions' => [
-                ['label' => 'Add money', 'href' => '#add-money', 'icon' => 'fa-plus', 'kind' => 'accent', 'focus' => 'amount', 'class' => 'lg:hidden'],
+                ...($isSellerWallet ? [] : [['label' => 'Add money', 'href' => '#add-money', 'icon' => 'fa-plus', 'kind' => 'accent', 'focus' => 'amount', 'class' => 'lg:hidden']]),
                 ['label' => 'Withdraw', 'href' => url($payoutReady ? '/wallet/redeem' : '/wallet/bank'), 'icon' => 'fa-arrow-up-from-bracket', 'kind' => 'ghost'],
             ],
         ], ''); ?>
@@ -91,6 +92,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
     </section>
 
 
+    <?php if (!$isSellerWallet): ?>
     <details class="card group order-5 p-0 lg:order-none">
         <summary class="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 [&::-webkit-details-marker]:hidden">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -110,11 +112,13 @@ $start = !empty($quick) ? $quick[0] : $minimum;
             <a class="action-link" href="<?php echo url('/wallet/qr'); ?>">Open as an image</a>
         </div>
     </details>
+    <?php endif; ?>
 
     </div>
 
     <div class="contents lg:col-start-2 lg:grid lg:min-w-0 lg:content-start lg:gap-8">
 
+    <?php if (!$isSellerWallet): ?>
     <form id="add-money" class="card order-2 scroll-mt-28 lg:order-none" method="POST" action="<?php echo url('/wallet/topup'); ?>">
         <?php csrf_field(); ?>
         <div class="mb-4 flex items-center justify-between gap-3">
@@ -152,6 +156,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
             From <?php echo format_money($minimum); ?> to <?php echo format_money($maximum); ?> per top up.
         </p>
     </form>
+    <?php endif; ?>
 
 
     <section class="order-3 min-w-0 lg:order-none" aria-label="Wallet activity">
@@ -161,7 +166,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
             <?php load_template('components/empty_state', [
                 'icon' => 'fa-receipt',
                 'title' => 'No activity yet',
-                'text' => 'Top ups, payments and withdrawals will show up here.',
+                'text' => $isSellerWallet ? 'Earnings and withdrawals will show up here.' : 'Top ups, payments and withdrawals will show up here.',
             ], ''); ?>
         <?php else: ?>
             <ul class="card-flush m-0 list-none divide-y p-0">
@@ -201,6 +206,7 @@ $start = !empty($quick) ? $quick[0] : $minimum;
 <script>
 (function () {
     var amount = document.getElementById('amount');
+    if (!amount) { return; }
     var chips = document.querySelectorAll('[data-amount]');
     function sync() {
         chips.forEach(function (chip) {

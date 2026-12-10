@@ -100,6 +100,10 @@ function Wallet_findTransaction(PaymentReference $reference)
 
 function Wallet_startTopup(int $userId, TopupAmount $amount)
 {
+        if (User_isSeller($userId)){
+            throw new Exception("A seller wallet only receives earnings and cannot be topped up");
+        }
+
         // Money arriving in a wallet has to be answerable to a real address,
         // both for the receipt and for anyone who later asks whose money it is.
         User_guardVerified($userId, 'top up your wallet');

@@ -49,10 +49,7 @@ $holdDays = (float) ($settings['hold_days'] ?? 1);
                 <?php foreach ($awaiting as $order): ?>
                     <tr>
                         <td>
-                            <a class="text-primary hover:underline"
-                               href="<?php echo url('/order?reference=' . urlencode($order['reference'])); ?>">
-                                <?php echo htmlspecialchars($order['reference']); ?>
-                            </a>
+                            <?php echo htmlspecialchars($order['reference']); ?>
                         </td>
                         <td><?php echo htmlspecialchars($order['name']); ?></td>
                         <td><?php echo format_money((float) $order['total']); ?></td>
@@ -81,7 +78,9 @@ $holdDays = (float) ($settings['hold_days'] ?? 1);
                 <tr>
                     <th>Reference</th>
                     <th>Order</th>
-                    <th>Amount</th>
+                    <th>Sale</th>
+                    <th>Commission</th>
+                    <th>You get</th>
                     <th>Delivered</th>
                     <th>Due</th>
                     <th>Status</th>
@@ -92,14 +91,13 @@ $holdDays = (float) ($settings['hold_days'] ?? 1);
                     <tr>
                         <td><?php echo htmlspecialchars($row['reference']); ?></td>
                         <td>
-                            <a class="text-primary hover:underline"
-                               href="<?php echo url('/order?reference=' . urlencode($row['order_reference'])); ?>">
-                                <?php echo htmlspecialchars($row['order_reference']); ?>
-                            </a>
+                            <?php echo htmlspecialchars($row['order_reference']); ?>
                             <span class="muted text-xs">
                                 · <?php echo htmlspecialchars($row['order_channel']); ?>
                             </span>
                         </td>
+                        <td><?php echo format_money((float) $row['gross_amount']); ?></td>
+                        <td class="muted"><?php echo format_money((float) $row['commission_amount']); ?></td>
                         <td><?php echo format_money((float) $row['amount']); ?></td>
                         <td class="muted"><?php echo htmlspecialchars($row['delivered_at']); ?></td>
                         <td class="muted"><?php echo htmlspecialchars($row['due_at']); ?></td>

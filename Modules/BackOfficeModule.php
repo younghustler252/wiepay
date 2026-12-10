@@ -86,6 +86,7 @@ function BackOfficeModule_merchant()
 
         return [
             'application' => $application,
+            'payout' => Wallet_payoutAccount((int) $application['user_id']),
             'statuses' => Merchant_statuses(),
             'documents' => Merchant_documents((int) $application['id']),
             'documentTypes' => Merchant_documentTypes(),

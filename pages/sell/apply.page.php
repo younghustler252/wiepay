@@ -29,17 +29,28 @@ fe_start($data);
     <form id="apply-form" class="card sm:p-8" method="POST" action="<?php echo url('/sell/apply'); ?>" enctype="multipart/form-data">
         <?php csrf_field(); ?>
 
-        <div id="apply-steps"><?php load_template('components/steps', ['steps' => ['Business', 'Documents'], 'current' => 0], ''); ?></div>
+        <div id="apply-steps"><?php load_template('components/steps', ['steps' => ['Business', 'Documents and bank'], 'current' => 0], ''); ?></div>
 
         <section data-step="0">
             <h2 class="m-0 text-lg font-bold">About your business</h2>
-            <div class="field mt-5">
-                <label class="label" for="business_name">Business name</label>
+            <fieldset class="field mt-5">
+                <legend class="label">I sell as</legend>
+                <div class="flex flex-wrap gap-4">
+                    <?php foreach ($sellerTypes as $key => $label): ?>
+                        <label class="flex cursor-pointer items-center gap-2 text-sm">
+                            <input type="radio" name="seller_type" value="<?php echo htmlspecialchars($key); ?>" <?php echo $key == 'individual' ? 'checked' : ''; ?>>
+                            <?php echo htmlspecialchars($label); ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
+            <div class="field">
+                <label class="label" for="business_name">Business or shop name</label>
                 <input class="input" id="business_name" type="text" name="business_name" required autocomplete="organization">
             </div>
             <div class="grid gap-x-4 sm:grid-cols-2">
-                <div class="field">
-                    <label class="label" for="registration_number">Registration number <span class="font-normal text-muted-foreground">(optional)</span></label>
+                <div class="field" data-business-only>
+                    <label class="label" for="registration_number">CAC registration number</label>
                     <input class="input" id="registration_number" type="text" name="registration_number">
                 </div>
                 <div class="field">
@@ -61,11 +72,12 @@ fe_start($data);
 
             <?php foreach ($documentTypes as $type => $label): ?>
                 <?php $required = $type == $requiredDocument; ?>
-                <label class="mb-3 flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed p-4 transition-colors hover:border-primary" for="<?php echo htmlspecialchars($type); ?>">
+                <?php $businessOnly = $type == 'registration'; ?>
+                <label class="mb-3 flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed p-4 transition-colors hover:border-primary" for="<?php echo htmlspecialchars($type); ?>" <?php echo $businessOnly ? 'data-business-only' : ''; ?>>
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><i class="fas fa-file-arrow-up" aria-hidden="true"></i></span>
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-semibold"><?php echo htmlspecialchars($label); ?>
-                            <span class="font-normal text-muted-foreground">(<?php echo $required ? 'required' : 'optional'; ?>)</span></span>
+                            <span class="font-normal text-muted-foreground">(<?php echo $required || $businessOnly ? 'required' : 'optional'; ?>)</span></span>
                         <span class="block truncate text-xs text-muted-foreground" data-file-name>Choose a file</span>
                     </span>
                     <span class="hidden text-success" data-file-ok><i class="fas fa-circle-check" aria-hidden="true"></i></span>
@@ -73,6 +85,28 @@ fe_start($data);
                            accept="image/jpeg,image/png,application/pdf" <?php echo $required ? 'required' : ''; ?>>
                 </label>
             <?php endforeach; ?>
+
+            <h2 class="mb-1 mt-6 text-lg font-bold">Where we pay you</h2>
+            <p class="muted mb-4 mt-0 text-sm">Your earnings are withdrawn to this account.</p>
+            <div class="field">
+                <label class="label" for="bank_code">Bank</label>
+                <select class="input" id="bank_code" name="bank_code" required>
+                    <option value="">Choose your bank</option>
+                    <?php foreach ($banks as $bank): ?>
+                        <option value="<?php echo htmlspecialchars($bank['code']); ?>"><?php echo htmlspecialchars($bank['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="grid gap-x-4 sm:grid-cols-2">
+                <div class="field">
+                    <label class="label" for="account_number">Account number</label>
+                    <input class="input" id="account_number" type="text" name="account_number" inputmode="numeric" maxlength="10" required>
+                </div>
+                <div class="field">
+                    <label class="label" for="account_name">Account name</label>
+                    <input class="input" id="account_name" type="text" name="account_name" required>
+                </div>
+            </div>
 
             <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                 <button class="btn btn-ghost min-h-12" type="button" data-back>Back</button>
@@ -102,6 +136,20 @@ fe_start($data);
             });
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+
+        // The CAC number and certificate only apply to a registered business.
+        function sellerType() {
+            var business = form.querySelector('[name=seller_type]:checked').value === 'business';
+            form.querySelectorAll('[data-business-only]').forEach(function (block) {
+                block.classList.toggle('hidden', !business);
+                block.querySelectorAll('input').forEach(function (input) {
+                    input.required = business;
+                    input.disabled = !business;
+                });
+            });
+        }
+        form.querySelectorAll('[name=seller_type]').forEach(function (radio) { radio.addEventListener('change', sellerType); });
+        sellerType();
 
         form.querySelector('[data-next]').addEventListener('click', function () {
             var fields = panels[0].querySelectorAll('input, textarea');

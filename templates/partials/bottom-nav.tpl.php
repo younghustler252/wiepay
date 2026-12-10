@@ -6,6 +6,15 @@ $tabs = [
     ['label' => 'Cart', 'icon' => 'fa-bag-shopping', 'uri' => $cart ? $cart['uri'] : '/cart', 'on' => $onPath(['/cart', '/checkout']), 'cart' => true],
     ['label' => 'Account', 'icon' => 'fa-user', 'uri' => $loggedIn ? '/account' : '/login', 'on' => $onPath(['/account', '/wallet', '/order', '/login', '/register', '/verify'])],
 ];
+if ($isSeller) {
+    $tabs = [
+        ['label' => 'Dashboard', 'icon' => 'fa-box', 'uri' => '/merchant', 'on' => $onPath(['/merchant']) && !$onPath(['/merchant/store', '/merchant/settlements'])],
+        ['label' => 'Counter', 'icon' => 'fa-store', 'uri' => '/merchant/store', 'on' => $onPath(['/merchant/store'])],
+        ['label' => 'Earnings', 'icon' => 'fa-money-bill-wave', 'uri' => '/merchant/settlements', 'on' => $onPath(['/merchant/settlements'])],
+        ['label' => 'Wallet', 'icon' => 'fa-wallet', 'uri' => '/wallet', 'on' => $onPath(['/wallet'])],
+        ['label' => 'Account', 'icon' => 'fa-user', 'uri' => '/account', 'on' => $onPath(['/account'])],
+    ];
+}
 ?>
 <nav class="bottom-nav" aria-label="Mobile navigation">
     <?php foreach ($tabs as $tab): ?>

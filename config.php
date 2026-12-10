@@ -94,6 +94,8 @@ return [
     // merchant's share sits until delivered_at + hold_days. One day is 24 hours.
     "settlement" => [
         "hold_days" => 1,
+        // Percent of each sale the platform keeps. Zero pays sellers in full.
+        "commission_percent" => 0,
     ],
     // Buy now pay later. The customer picks how many payments to split an order
     // into from interval_choices; intervals is the ceiling none of them may pass,

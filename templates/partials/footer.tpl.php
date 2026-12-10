@@ -4,10 +4,15 @@
             <div class="col-span-2">
                 <?php $logo = ['on' => 'light', 'size' => 40, 'name' => $platform, 'src' => $logoSrc]; include 'templates/logo.tpl.php'; ?>
                 <p class="mt-4 max-w-[34ch] text-sm leading-relaxed text-muted-foreground">
-                    Buy from checked sellers and from our own shelves, pay by card or from your
-                    wallet, and follow every order from one place.
+                    <?php if ($isSeller): ?>
+                        List your products, sell online and at your counter, and withdraw what you earn.
+                    <?php else: ?>
+                        Buy from checked sellers and from our own shelves, pay by card or from your
+                        wallet, and follow every order from one place.
+                    <?php endif; ?>
                 </p>
             </div>
+            <?php if (!$isSeller): ?>
             <div>
                 <h2 class="mb-5 text-sm font-bold text-foreground">Shopping</h2>
                 <!-- Down here there is room for the whole list, so what the header
@@ -28,6 +33,7 @@
                     <?php endforeach; ?>
                 </ul>
             </div>
+            <?php endif; ?>
             <div>
                 <h2 class="mb-5 text-sm font-bold text-foreground">Your account</h2>
                 <ul class="m-0 list-none space-y-3 p-0 text-sm">

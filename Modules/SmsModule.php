@@ -20,6 +20,14 @@ function SmsModule_toUser(int $userId, string $message)
 function SmsModule_VerificationCodeIssuedHook(VerificationCodeIssuedHook $hook)
 {
         $minutes = max(1, (int) round((strtotime($hook->expiresAt) - time()) / 60));
+        if ($hook->purpose == 'counter_sale'){
+            Sms_send(
+                new LoginPhone($hook->phone),
+                SmsModule_platform() . ": {$hook->context} Approval code {$hook->code}. Give it to the seller only if you agree to pay. Expires in {$minutes} minutes."
+            );
+            return;
+        }
+
         $what = $hook->purpose == 'password_reset' ? 'password reset' : 'verification';
 
         Sms_send(

@@ -39,7 +39,7 @@ fe_start($data);
             The code lasts <?php echo (int) $settings['minutes']; ?> minutes.
         </p>
 
-        <form id="reset-form" class="mt-8" method="POST" action="<?php echo url('/reset'); ?>">
+        <form id="reset-form" class="mt-8" method="POST" action="<?php echo url($base . '/reset'); ?>">
             <?php csrf_field(); ?>
 
             <div class="field">
@@ -76,7 +76,7 @@ fe_start($data);
         <p class="mt-6 text-center text-sm text-muted-foreground">
             No code yet?
             <a class="font-bold text-primary hover:underline"
-               href="<?php echo url('/forgot?phone=' . urlencode($phone)); ?>">Ask for one</a>
+               href="<?php echo url($base . '/forgot?phone=' . urlencode($phone)); ?>">Ask for one</a>
         </p>
     </div>
 </div>

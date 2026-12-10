@@ -1,22 +1,43 @@
 <?php
 
-function User_register(Name $name, ?Email $email, Password $password, LoginPhone $phone, ?Address $address = null)
+// Customers buy and sellers sell. The two are separate accounts, so the same
+// number or email may appear once as each.
+function User_accountTypes()
 {
-        User_guardEmailFree($email);
+        return ['customer' => 'Customer', 'seller' => 'Seller'];
+    }
 
-        User_guardPhoneFree($phone);
+function User_isSeller($account)
+{
+        if (is_int($account)){
+            $account = User_findById($account);
+        }
+
+        return is_array($account) && ($account['account_type'] ?? '') === 'seller';
+    }
+
+function User_register(Name $name, ?Email $email, Password $password, LoginPhone $phone, ?Address $address = null, string $accountType = 'customer')
+{
+        if (!isset(User_accountTypes()[$accountType])){
+            throw new Exception("Choose a customer or a seller account");
+        }
+
+        User_guardEmailFree($email, 0, $accountType);
+
+        User_guardPhoneFree($phone, 0, $accountType);
 
         if ($address === null){
             $address = new Address();
         }
 
         db_query(
-            "INSERT INTO users (name, email, password, phone, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (name, email, password, phone, account_type, address, wallet_balance, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $name->value(),
                 $email === null ? null : $email->value(),
                 password_hash($password->value(), PASSWORD_DEFAULT),
                 $phone->value(),
+                $accountType,
                 $address->value(),
                 0,
                 date('Y-m-d H:i:s'),
@@ -25,7 +46,8 @@ function User_register(Name $name, ?Email $email, Password $password, LoginPhone
 
         $id = (int) db_insert_id();
 
-        // A new account starts as a customer, which carries no back office rights.
+        // Every new account starts with the role that carries no rights. A seller
+        // is given the merchant role when an application is approved.
         if (Access_findRoleBySlug('customer') !== null){
             Access_assignRoleBySlug($id, 'customer');
         }
@@ -52,7 +74,8 @@ function User_createAccount(Name $name,
             Access_guardSingleAdmin(0, $emergency, $reason);
         }
 
-        $id = User_register($name, $email, $password, $phone);
+        $accountType = $roleSlug == 'merchant' ? 'seller' : 'customer';
+        $id = User_register($name, $email, $password, $phone, null, $accountType);
         Access_assignRoleBySlug($id, $roleSlug, $emergency, $reason);
 
         return $id;
@@ -138,9 +161,9 @@ function User_markVerified(int $id)
     }
 
 // Says nothing about whether the address is on record. The caller tells the// visitor the same thing either way, which is what stops this from being a// way to find out who has an account here.
-function User_startPasswordReset(LoginPhone $phone)
+function User_startPasswordReset(LoginPhone $phone, string $accountType = 'customer')
 {
-        $account = User_findByPhone($phone);
+        $account = User_findByPhone($phone, $accountType);
 
         if ($account === null){
             return false;
@@ -159,9 +182,9 @@ function User_startPasswordReset(LoginPhone $phone)
 
 // Reading the code off the phone proves the number, so an account that
 // arrives here unverified leaves verified.
-function User_resetPasswordWithCode(LoginPhone $phone, VerificationCode $code, Password $password)
+function User_resetPasswordWithCode(LoginPhone $phone, VerificationCode $code, Password $password, string $accountType = 'customer')
 {
-        $account = User_findByPhone($phone);
+        $account = User_findByPhone($phone, $accountType);
 
         if ($account === null){
             throw new Exception("That code is not right, or it has expired");
@@ -178,9 +201,9 @@ function User_resetPasswordWithCode(LoginPhone $phone, VerificationCode $code, P
         return User_findById((int) $account['id']);
     }
 
-function User_login(LoginPhone $phone, Password $password)
+function User_login(LoginPhone $phone, Password $password, string $accountType = 'customer')
 {
-        $user = User_findByPhone($phone);
+        $user = User_findByPhone($phone, $accountType);
 
         if (!$user || !password_verify($password->value(), $user['password'])){
             return null;
@@ -223,20 +246,20 @@ function User_current()
         return User_findById($id);
     }
 
-function User_findByEmail(Email $email)
+function User_findByEmail(Email $email, string $accountType = 'customer')
 {
-        return db_fetch("SELECT * FROM users WHERE email = ?", [$email->value()]);
+        return db_fetch("SELECT * FROM users WHERE email = ? AND account_type = ?", [$email->value(), $accountType]);
     }
 
-function User_findByPhone(LoginPhone $phone)
+function User_findByPhone(LoginPhone $phone, string $accountType = 'customer')
 {
-        return db_fetch("SELECT * FROM users WHERE phone = ?", [$phone->value()]);
+        return db_fetch("SELECT * FROM users WHERE phone = ? AND account_type = ?", [$phone->value(), $accountType]);
     }
 
-// One number, one account. $exceptId lets an account keep its own.
-function User_guardPhoneFree(LoginPhone $phone, int $exceptId = 0)
+// One number, one account of each type. $exceptId lets an account keep its own.
+function User_guardPhoneFree(LoginPhone $phone, int $exceptId = 0, string $accountType = 'customer')
 {
-        $holder = User_findByPhone($phone);
+        $holder = User_findByPhone($phone, $accountType);
 
         if ($holder !== null && (int) $holder['id'] !== $exceptId){
             throw new Exception("That phone number already has an account");
@@ -246,13 +269,13 @@ function User_guardPhoneFree(LoginPhone $phone, int $exceptId = 0)
     }
 
 // Email is optional, but nobody else may hold the one given.
-function User_guardEmailFree(?Email $email, int $exceptId = 0)
+function User_guardEmailFree(?Email $email, int $exceptId = 0, string $accountType = 'customer')
 {
         if ($email === null){
             return true;
         }
 
-        $holder = User_findByEmail($email);
+        $holder = User_findByEmail($email, $accountType);
 
         if ($holder !== null && (int) $holder['id'] !== $exceptId){
             throw new Exception("That email address already has an account");
@@ -274,8 +297,8 @@ function User_updateProfile(int $id, Name $name, LoginPhone $phone, Address $add
             throw new Exception("That account is not on record");
         }
 
-        User_guardPhoneFree($phone, $id);
-        User_guardEmailFree($email, $id);
+        User_guardPhoneFree($phone, $id, $account['account_type']);
+        User_guardEmailFree($email, $id, $account['account_type']);
 
         $phoneChanged = $phone->value() !== $account['phone'];
 

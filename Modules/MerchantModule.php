@@ -13,22 +13,14 @@ function MerchantModule_NavigationFilter(NavigationFilter $navigationFilter)
         $config = load_config('app');
         $platform = $config['name'] ?? 'us';
 
-        if ($application === null){
+        // Customers and guests get one way across to the seller side.
+        if (!User_isLoggedIn() || !User_isSeller(User_current())){
             $navigationFilter->addLink('Sell on ' . $platform, '/sell', 30, 'GET', ['group' => 'primary']);
-        } else {
-            $navigationFilter->addLink('Merchant', '/merchant', 30, 'GET', ['group' => 'primary']);
-        }
-
-        if (!User_isLoggedIn()){
             return;
         }
 
-        if ($application === null){
-            $navigationFilter->addLink('Sell with us', '/sell', 30);
-            return;
-        }
-
-        $navigationFilter->addLink('Merchant', '/merchant', 30);
+        $navigationFilter->addLink('Dashboard', '/merchant', 30, 'GET', ['group' => 'primary']);
+        $navigationFilter->addLink('Dashboard', '/merchant', 30);
     }
 
 // The public pitch at /sell. Anyone can read it; only the button changes with who is looking.
@@ -38,7 +30,8 @@ function MerchantModule_landing()
         $settlement = Settlement_settings();
 
         return [
-            'loggedIn' => User_isLoggedIn(),
+            'isSeller' => User_isLoggedIn() && User_isSeller(User_current()),
+            'commission' => (float) $settlement['commission_percent'],
             'application' => $application ?: null,
             'holdDays' => (float) ($settlement['hold_days'] ?? 1),
             'flash' => take_flash(),
@@ -48,8 +41,14 @@ function MerchantModule_landing()
 function MerchantModule_apply()
 {
         if (!User_isLoggedIn()){
-            set_flash('Sign in or create an account to apply', 'error');
-            redirect('/login?next=/sell/apply');
+            set_flash('Sign in to your seller account to apply', 'error');
+            redirect('/seller/login?next=/sell/apply');
+            return;
+        }
+
+        if (!User_isVerified(User_id())){
+            set_flash('Verify your phone number first', 'error');
+            redirect('/verify');
             return;
         }
 
@@ -60,7 +59,16 @@ function MerchantModule_apply()
             return;
         }
 
+        try {
+            $banks = Paystack_banks();
+        } catch (Exception $e) {
+            set_flash($e->getMessage(), 'error');
+            $banks = [];
+        }
+
         return [
+            'banks' => $banks,
+            'sellerTypes' => Merchant_sellerTypes(),
             'documentTypes' => Merchant_documentTypes(),
             'requiredDocument' => Merchant_requiredDocumentType(),
             'account' => User_current(),
@@ -73,7 +81,7 @@ function MerchantModule_submit()
         $account = User_current();
 
         if ($account === null){
-            redirect('/login?next=/sell');
+            redirect('/seller/login?next=/sell');
             return;
         }
 
@@ -85,10 +93,14 @@ function MerchantModule_submit()
         try {
             Merchant_apply(
                 (int) $account['id'],
+                (string) (get_request_param('seller_type') ?? ''),
                 new BusinessName((string) (get_request_param('business_name') ?? '')),
                 new BusinessAddress((string) (get_request_param('business_address') ?? '')),
                 new Phone((string) (get_request_param('business_phone') ?? '')),
                 $files,
+                new BankCode((string) (get_request_param('bank_code') ?? '')),
+                new BankAccountNumber((string) (get_request_param('account_number') ?? '')),
+                new BankAccountName((string) (get_request_param('account_name') ?? '')),
                 (string) (get_request_param('registration_number') ?? '')
             );
 
@@ -105,14 +117,14 @@ function MerchantModule_dashboard()
         $account = User_current();
 
         if ($account === null){
-            redirect('/login?next=/merchant');
+            redirect('/seller/login?next=/merchant');
             return;
         }
 
         $application = Merchant_findByUser((int) $account['id']);
 
         if ($application === null){
-            redirect('/sell');
+            redirect('/sell/apply');
             return;
         }
 
@@ -375,7 +387,7 @@ function MerchantModule_sellingContext(string $next, string $permission = 'produ
 {
         if (!User_isLoggedIn()){
             set_flash('Sign in to continue', 'error');
-            redirect('/login?next=' . urlencode($next));
+            redirect('/seller/login?next=' . urlencode($next));
             return null;
         }
 

@@ -303,9 +303,9 @@ function install_product_images()
     echo "Product images:   {$made} generated\n";
 }
 
-function install_user(string $name, string $email, string $password, string $roleSlug)
+function install_user(string $name, string $email, string $password, string $roleSlug, string $accountType = 'customer')
 {
-    $existing = db_fetch("SELECT id FROM users WHERE email = ?", [$email]);
+    $existing = db_fetch("SELECT id FROM users WHERE email = ? AND account_type = ?", [$email, $accountType]);
     if ($existing !== null) {
         return (int) $existing['id'];
     }
@@ -320,13 +320,14 @@ function install_user(string $name, string $email, string $password, string $rol
     // Demo accounts arrive verified. Nobody is watching these inboxes, and every
     // walkthrough starts at a wallet that has to be spendable.
     db_query(
-        "INSERT INTO users (name, email, password, phone, address, wallet_balance, phone_verified_at, role_id, created_at)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (name, email, password, phone, account_type, address, wallet_balance, phone_verified_at, role_id, created_at)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             $name,
             $email,
             password_hash($password, PASSWORD_DEFAULT),
             $phone,
+            $accountType,
             '',
             0,
             date('Y-m-d H:i:s'),
@@ -533,15 +534,16 @@ function install_merchants(int $adminId)
     $password = getenv('MERCHANT_PASSWORD') ?: 'merchant12345';
     $now = date('Y-m-d H:i:s');
 
-    $approvedUser = install_user('Bola Adeyemi', $email, $password, 'merchant');
+    $approvedUser = install_user('Bola Adeyemi', $email, $password, 'merchant', 'seller');
 
     if (db_fetch("SELECT id FROM merchants WHERE user_id = ?", [$approvedUser]) === null) {
         db_query(
-            "INSERT INTO merchants (user_id, business_name, registration_number, business_address,"
+            "INSERT INTO merchants (user_id, seller_type, business_name, registration_number, business_address,"
             . " business_phone, status, review_note, reviewed_by, reviewed_at, created_at)"
-            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $approvedUser,
+                'business',
                 'Bola Electronics',
                 'RC-4471902',
                 '7 Broad Street, Lagos Island, Lagos',
@@ -581,15 +583,16 @@ function install_merchants(int $adminId)
 
     $pendingEmail = 'pending@example.com';
     $pendingPassword = 'pending12345';
-    $pendingUser = install_user('Rita Nwosu', $pendingEmail, $pendingPassword, 'customer');
+    $pendingUser = install_user('Rita Nwosu', $pendingEmail, $pendingPassword, 'customer', 'seller');
 
     if (db_fetch("SELECT id FROM merchants WHERE user_id = ?", [$pendingUser]) === null) {
         db_query(
-            "INSERT INTO merchants (user_id, business_name, registration_number, business_address,"
+            "INSERT INTO merchants (user_id, seller_type, business_name, registration_number, business_address,"
             . " business_phone, status, created_at)"
-            . " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $pendingUser,
+                'business',
                 'Rita Fabrics',
                 'RC-8830145',
                 '12 Aba Road, Port Harcourt',

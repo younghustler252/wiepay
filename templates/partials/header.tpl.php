@@ -112,7 +112,11 @@ $menuRow = function ($label, $uri) {
     </div>
 
     <div class="brand-band px-4 py-2 text-center text-xs font-medium">
-        Many sellers. One marketplace.
-        <span class="font-semibold text-secondary">Pay your way with <?php echo htmlspecialchars($platform); ?>.</span>
+        <?php if ($isSeller): ?>
+            <?php echo htmlspecialchars($platform); ?> <span class="font-semibold text-secondary">Seller Centre</span>
+        <?php else: ?>
+            Many sellers. One marketplace.
+            <span class="font-semibold text-secondary">Pay your way with <?php echo htmlspecialchars($platform); ?>.</span>
+        <?php endif; ?>
     </div>
 </header>

@@ -10,6 +10,26 @@ function Merchant_statuses()
         ];
     }
 
+function Merchant_sellerTypes()
+{
+        return [
+            'individual' => 'Individual',
+            'business' => 'Registered business',
+        ];
+    }
+
+// What has to be attached. A business also proves it is registered.
+function Merchant_requiredDocuments(string $sellerType)
+{
+        $required = [Merchant_requiredDocumentType()];
+
+        if ($sellerType == 'business'){
+            $required[] = 'registration';
+        }
+
+        return $required;
+    }
+
 function Merchant_documentTypes()
 {
         $config = load_config('kyc');
@@ -83,16 +103,28 @@ function Merchant_findDocument(int $id)
 
 // A KYC application always lands as pending. Nothing here can approve itself.
 function Merchant_apply(int $userId,
+        string $sellerType,
         BusinessName $businessName,
         BusinessAddress $businessAddress,
         Phone $businessPhone,
         array $files,
+        BankCode $bankCode,
+        BankAccountNumber $accountNumber,
+        BankAccountName $accountName,
         string $registrationNumber = '')
 {
         $account = User_findById($userId);
 
         if ($account === null){
             throw new Exception("Sign in before applying to sell");
+        }
+
+        if (!User_isSeller($account)){
+            throw new Exception("Create a seller account before applying to sell");
+        }
+
+        if (!isset(Merchant_sellerTypes()[$sellerType])){
+            throw new Exception("Say whether you sell as an individual or a registered business");
         }
 
         if (Merchant_findByUser($userId) !== null){
@@ -103,13 +135,23 @@ function Merchant_apply(int $userId,
         // an address nobody has answered is reviewing nothing.
         User_guardVerified($userId, 'apply to sell');
 
-        $registrationNumber = trim($registrationNumber);
+        // Only a business has a CAC number, so an individual's is not kept.
+        $registrationNumber = $sellerType == 'business' ? trim($registrationNumber) : '';
 
-        $required = Merchant_requiredDocumentType();
-        if (!isset($files[$required]) || (int) ($files[$required]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK){
-            $types = Merchant_documentTypes();
-            throw new Exception("Attach your " . strtolower($types[$required] ?? 'identity document'));
+        if ($sellerType == 'business' && $registrationNumber === ''){
+            throw new Exception("Enter your CAC registration number");
         }
+
+        $types = Merchant_documentTypes();
+        foreach (Merchant_requiredDocuments($sellerType) as $required){
+            if (!isset($files[$required]) || (int) ($files[$required]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK){
+                throw new Exception("Attach your " . strtolower($types[$required] ?? $required));
+            }
+        }
+
+        // Where earnings are paid out. Saved first: if the bank refuses it,
+        // there is no half application to clean up.
+        Wallet_savePayoutAccount($userId, $bankCode, $accountNumber, $accountName);
 
         $uploadConfig = load_config('uploads');
         $allowed = $uploadConfig['document_mimes'] ?? ['image/jpeg', 'image/png', 'application/pdf'];
@@ -132,10 +174,11 @@ function Merchant_apply(int $userId,
         $opened = db_begin_transaction();
         try {
             db_query(
-                "INSERT INTO merchants (user_id, business_name, registration_number, business_address, business_phone, status, created_at)"
-                . " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO merchants (user_id, seller_type, business_name, registration_number, business_address, business_phone, status, created_at)"
+                . " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     $userId,
+                    $sellerType,
                     $businessName->value(),
                     $registrationNumber,
                     $businessAddress->value(),

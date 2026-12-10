@@ -183,7 +183,25 @@ foreach ($items as $item) {
             </div>
         <?php endif; ?>
 
-        <form class="mt-5 border-t pt-5" id="charge-form" method="POST" action="<?php echo url('/merchant/store/charge'); ?>">
+        <?php if (!empty($pending)): ?>
+        <form class="mt-5 border-t pt-5" method="POST" action="<?php echo url('/merchant/store/charge'); ?>">
+            <?php csrf_field(); ?>
+            <div class="field">
+                <label class="label" for="code">Customer's approval code</label>
+                <input class="input text-center font-mono text-xl tracking-[0.4em]" id="code" name="code" type="text"
+                       inputmode="numeric" autocomplete="off" maxlength="<?php echo (int) $codeLength; ?>" autofocus required>
+                <p class="mt-1 mb-0 text-xs text-muted-foreground">Texted to the customer. Ask them to read it to you.</p>
+            </div>
+            <button class="btn btn-accent btn-block min-h-12 text-base" type="submit">
+                <i class="fas fa-lock" aria-hidden="true"></i> Take <?php echo format_money($total); ?>
+            </button>
+        </form>
+        <form class="mt-3 text-center" method="POST" action="<?php echo url('/merchant/store/cancel'); ?>">
+            <?php csrf_field(); ?>
+            <button class="action-link" type="submit">Cancel and scan again</button>
+        </form>
+        <?php else: ?>
+        <form class="mt-5 border-t pt-5" id="charge-form" method="POST" action="<?php echo url('/merchant/store/request'); ?>">
             <?php csrf_field(); ?>
 
             <div class="field">
@@ -212,9 +230,11 @@ foreach ($items as $item) {
             </div>
 
             <button class="btn btn-accent btn-block min-h-12 text-base" type="submit" <?php echo empty($items) ? 'disabled' : ''; ?>>
-                <i class="fas fa-lock" aria-hidden="true"></i> Charge <?php echo format_money($total); ?> to that wallet
+                <i class="fas fa-comment-sms" aria-hidden="true"></i> Text the customer to approve <?php echo format_money($total); ?>
             </button>
         </form>
+
+        <?php endif; ?>
 
         <?php if (!empty($items)): ?>
             <form class="mt-3 text-center" method="POST" action="<?php echo url('/merchant/store/clear'); ?>">
@@ -365,7 +385,7 @@ foreach ($items as $item) {
             reading = true;
             stop();
             field.value = payload.trim();
-            say('Read ' + field.value + '. Taking the payment.');
+            say('Read ' + field.value + '. Texting the customer.');
             panel.classList.add('hidden');
             form.submit();
         }

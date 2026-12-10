@@ -44,6 +44,20 @@ $search  = !empty($navigation->search) ? $navigation->search : null;
 $loggedIn = User_isLoggedIn();
 
 $primary = $navigation->sorted('primary');
+
+// Sellers get a seller site: no shop, cart, search or pay later.
+$isSeller = $loggedIn && User_isSeller(User_current());
+if ($isSeller) {
+    $sellerLinks = function (array $links) {
+        return array_values(array_filter($links, function ($link) {
+            return Access_sellerMayVisit((string) parse_url($link['uri'], PHP_URL_PATH));
+        }));
+    };
+    $primary = $sellerLinks($primary);
+    $account = $sellerLinks($account);
+    $main = $cartAll = [];
+    $cart = $search = null;
+}
 $info = [
     ['label' => 'About ' . $platform, 'uri' => '/about'],
     ['label' => 'Support', 'uri' => '/support'],

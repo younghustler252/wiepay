@@ -21,6 +21,15 @@ function SettlementModule_SettingFilter(SettingFilter $settingFilter)
             [],
             'One day is 24 hours. Zero pays the merchant as soon as the release job runs after delivery.'
         );
+        $settingFilter->add(
+            'settlement',
+            'settlement.commission_percent',
+            'Commission on each sale (%)',
+            'number',
+            '0',
+            [],
+            'Kept by the platform from the seller\'s share, 0 to 100. Applies to settlements scheduled after the change.'
+        );
     }
 
 function SettlementModule_PermissionFilter(PermissionFilter $permissionFilter)
@@ -46,6 +55,7 @@ function SettlementModule_NavigationFilter(NavigationFilter $navigationFilter)
             return;
         }
 
+        $navigationFilter->addLink('Earnings', '/merchant/settlements', 45, 'GET', ['group' => 'primary']);
         $navigationFilter->addLink('Settlements', '/merchant/settlements', 32);
     }
 
@@ -172,7 +182,7 @@ function SettlementModule_merchantContext(string $next)
 {
         if (!User_isLoggedIn()){
             set_flash('Sign in to continue', 'error');
-            redirect('/login?next=' . urlencode($next));
+            redirect('/seller/login?next=' . urlencode($next));
             return null;
         }
 

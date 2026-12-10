@@ -60,6 +60,20 @@ reset codes go by SMS. The SMS provider is a temporary stand in: nothing is sent
 each message is written to `storage/logs/sms.log`. See `Core/Sms.php` to plug in a real
 one. `install.php` prints the number it gave each test account.
 
+### Customers and sellers are separate accounts
+
+| | Customer | Seller |
+|---|---|---|
+| Sign up and sign in | `/register`, `/login` | `/seller/register`, `/seller/login` |
+| Sees | Shop, cart, orders, wallet | Seller pages only: products, counter, earnings, wallet |
+| Approval | SMS code only | SMS code, then an admin approves the application |
+| Wallet | Top up, pay, instalments | Receives earnings and withdraws |
+
+The same phone number (and email) may be used once for each. A seller account cannot buy.
+Individuals and registered businesses can both sell: everyone gives an ID and a bank
+account, and businesses add their CAC number and certificate. Which side of the site a
+path belongs to is decided in one place, `Access_detour()` in `Core/Access.php`.
+
 ## Product photos
 
 Shop pictures are turned upright, shrunk if oversized, saved as WebP and stripped of
@@ -76,8 +90,8 @@ signed-out state you get on a fresh clone.
 | Account | Password | Role | Use it to |
 |---|---|---|---|
 | `admin@example.com` | `admin12345` | Administrator | Everything in the back office at `/admin` |
-| `merchant@example.com` | `merchant12345` | Merchant, KYC approved | List products and upload images at `/merchant` |
-| `pending@example.com` | `pending12345` | Customer, KYC pending | See what a seller blocked on review gets |
+| `merchant@example.com` | `merchant12345` | Seller account, approved | List products and upload images at `/merchant` |
+| `pending@example.com` | `pending12345` | Seller account, awaiting approval | See what a seller blocked on review gets |
 | `ada@example.com` | `ada12345` | Customer | A shopper who has reviewed and has bought, so her reviews carry the verified marker |
 | `tunde@example.com` | `tunde12345` | Customer | A shopper who has reviewed without buying |
 
@@ -130,8 +144,8 @@ list products straight away, which is the whole point of the gate.
 
 Neither merchant can open `/admin`; both get a 403. The approved merchant's seeded
 application has no KYC files attached, since documents only exist for applications
-submitted through `/sell`. To see the document review screen with real files, register
-a fresh account and apply at `/sell` with an image or PDF.
+submitted through the application form. To see the document review screen with real files,
+create an account at `/seller/register` and apply with an image or PDF.
 
 ## What each role may do
 
@@ -316,7 +330,9 @@ A merchant with an approved application gets `/merchant/store`: their own till. 
 walks into the shop, the seller rings up what they are carrying from their own shelf, and
 the customer pays by presenting the QR code from `/wallet`. The seller scans it into one
 field — the bare code and the whole `wallet:` payload are both understood, upper case or
-lower — and the wallet is charged.
+lower. The customer is then texted a code naming the shop and the amount, and the wallet is
+charged only when the seller enters it. The code works for that basket at that till alone;
+changing the basket means asking again.
 
 What comes out the other end is an ordinary order. `Core/Store` hands the basket to
 `Order_place()` with `channel` set to `store` and `merchant_id` set to whoever served it,
@@ -326,14 +342,14 @@ There is no second kind of sale to keep in step. Where a delivery address would 
 order records where the goods actually changed hands: the merchant's own counter.
 
 Everything that can be refused is refused before a row is written — an unknown code, a
-customer who has not verified their email, a wallet that is short, stock that has moved,
+customer who has not verified their phone number, a seller account, a wallet that is short, stock that has moved,
 a product belonging to someone else's shelf, a total over the ceiling — and the writing
 that follows happens in one transaction, so a failure part-way leaves the balance, the
 stock and the order book exactly as they were. Paying empties the basket, which is also
 what stops a leant-on button from charging a wallet twice.
 
-A static code that any approved merchant can charge is a card, so it is treated like one.
-**Largest counter sale** caps what a single scan can cost its owner, the customer is
+The wallet code only says who is paying; the texted code is their agreement.
+**Largest counter sale** also caps a single payment, the customer is
 emailed the moment the order is paid, and the sale is in their own order history rather
 than only in the merchant's. `StoreSaleCompletedHook` announces it for anything else that
 wants to know.
@@ -347,7 +363,7 @@ the merchant who made that sale.
 
 A till does not have to be a laptop with a barcode gun. **Scan the customer's QR with the
 camera** on the counter page opens the device camera in the page, reads the wallet QR, and
-takes the payment: the decoded value is typed into the same field a handheld scanner would
+asks for the customer's approval: the decoded value is typed into the same field a handheld scanner would
 fill and the same form is submitted, so the server sees one kind of counter sale and every
 refusal above still applies. Nothing about the charge is client-side.
 
@@ -372,6 +388,9 @@ were already handed over). **Online orders** wait until the merchant marks deliv
 
 The due time is **delivery + hold_days**. One day is twenty-four hours; the default hold
 is `1`, and it is configurable under Settings → Merchant settlements (`settlement.hold_days`).
+The platform's **commission** is set in the same place (`settlement.commission_percent`,
+default `0`). Each settlement records the sale amount, the rate, the commission and what the
+seller is paid; changing the rate does not alter settlements already scheduled.
 The `settlement.release` cron job (or **Release what is due now** in `/admin/settlements`)
 credits the merchant wallet when `due_at` has passed.
 

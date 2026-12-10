@@ -210,6 +210,18 @@ function Access_assignRoleBySlug(int $userId, string $roleSlug, bool $emergency 
             throw new Exception("There is no role called {$roleSlug}");
         }
 
+        // Selling belongs to seller accounts, and a seller account holds no
+        // other back office or buying role.
+        $account = User_findById($userId);
+        if ($account !== null){
+            if ($roleSlug == 'merchant' && !User_isSeller($account)){
+                throw new Exception("The merchant role is only for seller accounts");
+            }
+            if (User_isSeller($account) && !in_array($roleSlug, ['merchant', 'customer'], true)){
+                throw new Exception("A seller account cannot be given a staff role");
+            }
+        }
+
         $breakingGlass = false;
 
         if ($roleSlug == Access_administratorSlug()){
@@ -233,9 +245,67 @@ function Access_usersWithRoles(int $limit = 50)
         $limit = (int) $limit;
 
         return db_fetch_all(
-            "SELECT users.id, users.name, COALESCE(users.email, users.phone) AS email, users.created_at, roles.name AS role_name, roles.slug AS role_slug"
+            "SELECT users.id, users.name, users.account_type, COALESCE(users.email, users.phone) AS email, users.created_at, roles.name AS role_name, roles.slug AS role_slug"
             . " FROM users LEFT JOIN roles ON roles.id = users.role_id"
             . " ORDER BY users.id ASC LIMIT {$limit}"
         );
     }
 
+// Whether a path is part of the seller's side of the site. Sellers see their
+// own tools and the pages that run their account, and nothing for buying.
+function Access_sellerMayVisit(string $path)
+{
+        $path = trim($path, '/');
+
+        if (Access_pathWithin($path, ['wallet/topup', 'wallet/callback', 'wallet/qr'])){
+            return false;
+        }
+
+        return Access_pathWithin($path, [
+            'merchant', 'seller', 'sell', 'wallet', 'account', 'verify',
+            'logout', 'media', 'about', 'support', 'cron',
+        ]);
+    }
+
+function Access_pathWithin(string $path, array $areas)
+{
+        foreach ($areas as $area){
+            if ($path === $area || strpos($path, $area . '/') === 0){
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+// Where to send a request that is on the wrong side of the site, or null to
+// let it through. Run once, before any page.
+function Access_detour(string $uri)
+{
+        $path = trim($uri, '/');
+        $account = User_current();
+
+        if ($account !== null && User_isSeller($account)){
+            if (Access_sellerMayVisit($path)){
+                return null;
+            }
+
+            if (Access_pathWithin($path, ['products', 'product', 'cart', 'checkout', 'bnpl', 'wallet'])){
+                set_flash('Seller accounts cannot buy. Sign out and use a customer account to shop.', 'error');
+            }
+
+            return '/merchant';
+        }
+
+        if (!Access_pathWithin($path, ['merchant', 'sell/apply'])){
+            return null;
+        }
+
+        if ($account === null){
+            set_flash('Sign in to your seller account to continue', 'error');
+            return '/seller/login?next=' . urlencode('/' . $path);
+        }
+
+        set_flash('Selling needs a separate seller account', 'error');
+        return '/sell';
+    }

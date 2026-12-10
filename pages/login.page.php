@@ -30,14 +30,25 @@ fe_start($data);
             ['fa-location-dot', 'Delivery details saved for next time'],
         ],
     ];
+    if ($audience == 'seller') {
+        $authPanel = [
+            'title'  => 'Your shop, your orders, your earnings.',
+            'text'   => 'Sign in to the seller side of the platform.',
+            'points' => [
+                ['fa-box', 'Manage your products'],
+                ['fa-store', 'Take payment at your counter'],
+                ['fa-wallet', 'Withdraw your earnings'],
+            ],
+        ];
+    }
     include 'templates/auth-panel.tpl.php';
     ?>
 
     <div class="card flex flex-col justify-center sm:p-8 lg:p-10">
-        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Welcome back</h1>
-        <p class="muted mt-2 text-sm">Your wallet and order history live here.</p>
+        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl"><?php echo $audience == 'seller' ? 'Seller sign in' : 'Welcome back'; ?></h1>
+        <p class="muted mt-2 text-sm"><?php echo $audience == 'seller' ? 'This is for seller accounts only.' : 'Your wallet and order history live here.'; ?></p>
 
-        <form id="login-form" class="mt-8" method="POST" action="<?php echo url('/login'); ?>">
+        <form id="login-form" class="mt-8" method="POST" action="<?php echo url($base . '/login'); ?>">
             <?php csrf_field(); ?>
             <input type="hidden" name="next" value="<?php echo htmlspecialchars($next); ?>">
 
@@ -55,7 +66,7 @@ fe_start($data);
             <div class="field">
                 <div class="flex items-center justify-between">
                     <label class="label" for="password">Password</label>
-                    <a class="mb-1.5 text-sm font-bold text-primary hover:underline" href="<?php echo url('/forgot'); ?>">Forgot?</a>
+                    <a class="mb-1.5 text-sm font-bold text-primary hover:underline" href="<?php echo url($base . '/forgot'); ?>">Forgot?</a>
                 </div>
                 <div class="relative">
                     <i class="fas fa-lock pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
@@ -74,7 +85,14 @@ fe_start($data);
 
         <p class="mt-6 text-center text-sm text-muted-foreground">
             No account yet?
-            <a class="font-bold text-primary hover:underline" href="<?php echo url('/register'); ?>">Create one</a>
+            <a class="font-bold text-primary hover:underline" href="<?php echo url($base . '/register'); ?>">Create one</a>
+        </p>
+        <p class="mt-2 text-center text-sm text-muted-foreground">
+            <?php if ($audience == 'seller'): ?>
+                Shopping instead? <a class="font-bold text-primary hover:underline" href="<?php echo url('/login'); ?>">Customer sign in</a>
+            <?php else: ?>
+                Selling? <a class="font-bold text-primary hover:underline" href="<?php echo url('/seller/login'); ?>">Seller sign in</a>
+            <?php endif; ?>
         </p>
     </div>
 </div>

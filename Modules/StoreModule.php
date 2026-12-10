@@ -64,6 +64,8 @@ function StoreModule_counter()
             'items' => Store_items((int) $merchant['id']),
             'total' => Store_total((int) $merchant['id']),
             'settings' => Store_settings(),
+            'pending' => Store_pending((int) $merchant['id']),
+            'codeLength' => Verification_settings()['length'],
             'sales' => Order_forMerchant((int) $merchant['id'], 10),
             'takings' => (float) Order_takings((int) $merchant['id']),
             'flash' => take_flash(),
@@ -125,7 +127,7 @@ function StoreModule_charge()
         try {
             $sale = Store_charge(
                 $context['merchant'],
-                new WalletCode((string) (get_request_param('wallet_code') ?? ''))
+                new VerificationCode((string) (get_request_param('code') ?? ''))
             );
 
             set_flash(
@@ -137,6 +139,39 @@ function StoreModule_charge()
             set_flash($e->getMessage(), 'error');
             redirect('/merchant/store');
         }
+    }
+
+// Step one of a payment: the seller scans the wallet and the customer is
+// texted a code for this sale.
+function StoreModule_request()
+{
+        $context = StoreModule_countertop();
+        if ($context === null){
+            return;
+        }
+
+        try {
+            $request = Store_requestApproval(
+                $context['merchant'],
+                new WalletCode((string) (get_request_param('wallet_code') ?? ''))
+            );
+            set_flash('We texted ' . $request['customer']['name'] . ' a code. Enter it to take the payment.', 'success');
+        } catch (Exception $e) {
+            set_flash($e->getMessage(), 'error');
+        }
+
+        redirect('/merchant/store');
+    }
+
+function StoreModule_cancel()
+{
+        $context = StoreModule_countertop();
+        if ($context === null){
+            return;
+        }
+
+        Store_cancelApproval();
+        redirect('/merchant/store');
     }
 
 // Printed on the spot, and reachable afterwards from the counter's list of// sales. Rendered without the site layout so what comes out of the printer// is the receipt and nothing else.
@@ -174,7 +209,7 @@ function StoreModule_countertop()
 {
         if (!User_isLoggedIn()){
             set_flash('Sign in to open your counter', 'error');
-            redirect('/login?next=' . urlencode('/merchant/store'));
+            redirect('/seller/login?next=' . urlencode('/merchant/store'));
             return null;
         }
 

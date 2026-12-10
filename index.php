@@ -33,10 +33,17 @@ load_core();
 load_modules();
 
 try {   
-    route_listen(
-        get_request_uri(),
-        get_request_method()
-    );
+    // Customers and sellers see different sites.
+    $detour = Access_detour(get_request_uri());
+
+    if ($detour !== null){
+        redirect($detour);
+    } else {
+        route_listen(
+            get_request_uri(),
+            get_request_method()
+        );
+    }
 } catch (Exception $e) {
     $message = $e->getMessage();
     if ($message == "404"){

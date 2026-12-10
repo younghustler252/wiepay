@@ -5,9 +5,10 @@
 // their wallet page. It is the storefront checkout turned around, so it writes
 // exactly the same order rather than inventing a second kind of sale.
 //
-// The basket lives in the seller's session and is kept apart from the shopping
-// cart, because a merchant is also a customer and must be able to have one of
-// each without them running into one another.
+// The basket lives in the seller's session, apart from the shopping cart.
+// Money only leaves a wallet once its owner reads the seller the code texted to
+// them for that exact sale: a wallet code alone says who is paying, not that
+// they agree to.
 
 function Store_key()
 {
@@ -34,6 +35,9 @@ function Store_raw()
 function Store_save(array $basket)
 {
         set_session(Store_key(), $basket);
+
+        // Whatever was waiting for approval was for the old basket.
+        Store_cancelApproval();
     }
 
 // A seller may only ring up their own published stock, so a counter cannot// be used to sell somebody else's product or something moderation has pulled.
@@ -152,17 +156,17 @@ function Store_customerFor(WalletCode $code)
         return $account;
     }
 
-// Everything that can be refused is refused before a single row is written,// and what is written is written inside one transaction, so a counter that// fails leaves the balance, the stock and the order book exactly as they were.
-function Store_charge(array $merchant, WalletCode $code)
+// Everything that can stop a sale, checked both when approval is asked for and
+// again when the code comes back. Returns the total.
+function Store_guardSale(array $items, array $account)
 {
-        $merchantId = (int) $merchant['id'];
-        $items = Store_items($merchantId);
-
         if (empty($items)){
             throw new Exception("Ring something up before taking a payment");
         }
 
-        $account = Store_customerFor($code);
+        if (User_isSeller($account)){
+            throw new Exception("That is a seller account. The buyer needs a customer wallet.");
+        }
 
         if (!User_isVerified($account)){
             throw new Exception("That customer has not verified their phone number yet, so their wallet is not spendable");
@@ -178,12 +182,9 @@ function Store_charge(array $merchant, WalletCode $code)
             throw new Exception("A counter sale cannot be more than " . format_money($settings['max_sale']));
         }
 
-        $balance = Wallet_balance((int) $account['id']);
-
-        if ($balance < $total){
-            throw new Exception(
-                "That wallet holds " . format_money($balance) . ", which is short of " . format_money($total)
-            );
+        // The balance itself is the customer's business, not the seller's.
+        if (Wallet_balance((int) $account['id']) < $total){
+            throw new Exception("That wallet does not hold enough for " . format_money($total));
         }
 
         foreach ($items as $item){
@@ -193,6 +194,103 @@ function Store_charge(array $merchant, WalletCode $code)
                 throw new Exception($item['name'] . " does not have enough stock left");
             }
         }
+
+        return $total;
+    }
+
+// What was approved: these goods, this many, at these prices.
+function Store_fingerprint(array $items)
+{
+        $lines = [];
+        foreach ($items as $item){
+            $lines[] = $item['product_id'] . ':' . $item['quantity'] . ':' . number_format($item['price'], 2, '.', '');
+        }
+        sort($lines);
+
+        return hash('sha256', implode('|', $lines));
+    }
+
+function Store_requestApproval(array $merchant, WalletCode $code)
+{
+        $items = Store_items((int) $merchant['id']);
+
+        if (empty($items)){
+            throw new Exception("Ring something up before taking a payment");
+        }
+
+        $account = Store_customerFor($code);
+        $total = Store_guardSale($items, $account);
+        $userId = (int) $account['id'];
+
+        Verification_issue(
+            $userId,
+            'counter_sale',
+            'Pay NGN ' . number_format($total, 2) . ' to ' . $merchant['business_name'] . '.'
+        );
+
+        $open = Verification_open($userId, 'counter_sale');
+
+        // The code's own row is remembered, so a code the customer was sent for
+        // somebody else's sale cannot complete this one.
+        set_session('store_pending', [
+            'merchant_id' => (int) $merchant['id'],
+            'customer_id' => $userId,
+            'code_id' => (int) $open['id'],
+            'fingerprint' => Store_fingerprint($items),
+        ]);
+
+        return ['customer' => $account, 'total' => $total];
+    }
+
+// The sale waiting for a code, or null if there is none that could still work.
+function Store_pending(int $merchantId)
+{
+        $pending = get_session('store_pending');
+
+        if (!is_array($pending) || $pending['merchant_id'] !== $merchantId){
+            return null;
+        }
+
+        $open = Verification_open($pending['customer_id'], 'counter_sale');
+
+        if ($open === null || (int) $open['id'] !== $pending['code_id'] || strtotime($open['expires_at']) < time()){
+            return null;
+        }
+
+        return $pending;
+    }
+
+function Store_cancelApproval()
+{
+        forget_session('store_pending');
+    }
+
+// Everything that can be refused is refused before a single row is written,
+// and what is written is written inside one transaction, so a counter that
+// fails leaves the balance, the stock and the order book exactly as they were.
+function Store_charge(array $merchant, VerificationCode $code)
+{
+        $merchantId = (int) $merchant['id'];
+        $pending = Store_pending($merchantId);
+
+        if ($pending === null){
+            Store_cancelApproval();
+            throw new Exception("There is no sale waiting for a code. Scan the customer's wallet again.");
+        }
+
+        $items = Store_items($merchantId);
+
+        if (Store_fingerprint($items) !== $pending['fingerprint']){
+            Store_cancelApproval();
+            throw new Exception("The basket changed after the code was sent. Ask for a new one.");
+        }
+
+        $account = User_findById($pending['customer_id']);
+        $total = Store_guardSale($items, $account);
+
+        // Wrong guesses are counted and committed here, outside the sale.
+        Verification_check((int) $account['id'], 'counter_sale', $code);
+        Store_cancelApproval();
 
         $reference = new PaymentReference(generate_reference('STORE'));
         $customer = [
@@ -241,7 +339,6 @@ function Store_charge(array $merchant, WalletCode $code)
             'reference' => $reference->value(),
             'total' => $total,
             'customer' => $account,
-            'balance' => Wallet_balance((int) $account['id']),
         ];
     }
 

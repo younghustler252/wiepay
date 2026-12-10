@@ -65,6 +65,9 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     -- What the account signs in with, always as +234...
     phone VARCHAR(20) NOT NULL,
+    -- 'customer' or 'seller'. A person who does both holds two accounts, so a
+    -- number and an email are unique within a type rather than across both.
+    account_type VARCHAR(20) NOT NULL DEFAULT 'customer',
     address VARCHAR(255) NOT NULL DEFAULT '',
     wallet_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     -- What a wallet is called when it is pointed at from outside the account:
@@ -77,8 +80,8 @@ CREATE TABLE users (
     role_id INT UNSIGNED NULL,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE KEY users_email_unique (email),
-    UNIQUE KEY users_phone_unique (phone),
+    UNIQUE KEY users_email_unique (email, account_type),
+    UNIQUE KEY users_phone_unique (phone, account_type),
     UNIQUE KEY users_wallet_code_unique (wallet_code),
     KEY users_role_id_index (role_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -104,6 +107,8 @@ CREATE TABLE verification_codes (
 CREATE TABLE merchants (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id INT UNSIGNED NOT NULL,
+    -- 'individual' or 'business'. Only a business has a CAC number.
+    seller_type VARCHAR(20) NOT NULL DEFAULT 'individual',
     business_name VARCHAR(190) NOT NULL,
     registration_number VARCHAR(80) NOT NULL DEFAULT '',
     business_address VARCHAR(255) NOT NULL,
@@ -316,6 +321,11 @@ CREATE TABLE merchant_settlements (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     merchant_id INT UNSIGNED NOT NULL,
     order_id INT UNSIGNED NOT NULL,
+    -- What the seller's goods sold for, what the platform kept, and what the
+    -- seller is paid (amount = gross_amount - commission_amount).
+    gross_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    commission_rate DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    commission_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     amount DECIMAL(12,2) NOT NULL,
     status VARCHAR(20) NOT NULL,
     delivered_at DATETIME NOT NULL,

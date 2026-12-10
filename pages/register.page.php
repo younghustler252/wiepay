@@ -29,15 +29,26 @@ fe_start($data);
             ['fa-box', 'Your full order history'],
         ],
     ];
+    if ($audience == 'seller') {
+        $authPanel = [
+            'title'  => 'Sell to people who are ready to buy.',
+            'text'   => 'A seller account is separate from a shopping account.',
+            'points' => [
+                ['fa-mobile-screen', 'Confirm your phone number'],
+                ['fa-id-card', 'Send your ID and bank account'],
+                ['fa-circle-check', 'List products once approved'],
+            ],
+        ];
+    }
     include 'templates/auth-panel.tpl.php';
     ?>
 
     <div class="card sm:p-8 lg:p-10">
-        <?php load_template('components/steps', ['steps' => ['Account', 'Verify phone'], 'current' => 0], ''); ?>
-        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl">Create your account</h1>
-        <p class="muted mt-2 text-sm">Phone and password are all we need. Delivery information can wait until you check out.</p>
+        <?php load_template('components/steps', ['steps' => $audience == 'seller' ? ['Account', 'Verify phone', 'Your business'] : ['Account', 'Verify phone'], 'current' => 0], ''); ?>
+        <h1 class="font-display text-2xl font-extrabold text-foreground sm:text-3xl"><?php echo $audience == 'seller' ? 'Create your seller account' : 'Create your account'; ?></h1>
+        <p class="muted mt-2 text-sm"><?php echo $audience == 'seller' ? 'Start with your phone and a password. Your business details come after the code.' : 'Phone and password are all we need. Delivery information can wait until you check out.'; ?></p>
 
-        <form id="register-form" class="mt-7" method="POST" action="<?php echo url('/register'); ?>" novalidate>
+        <form id="register-form" class="mt-7" method="POST" action="<?php echo url($base . '/register'); ?>" novalidate>
             <?php csrf_field(); ?>
 
             <div class="field">
@@ -91,7 +102,7 @@ fe_start($data);
 
         <p class="mt-6 text-center text-sm text-muted-foreground">
             Already registered?
-            <a class="font-bold text-primary hover:underline" href="<?php echo url('/login'); ?>">Sign in</a>
+            <a class="font-bold text-primary hover:underline" href="<?php echo url($base . '/login'); ?>">Sign in</a>
         </p>
     </div>
 </div>

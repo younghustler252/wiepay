@@ -29,6 +29,18 @@ function AccountModule_NavigationFilter(NavigationFilter $navigationFilter)
         $navigationFilter->addLink('Create account', '/register', 70, 'GET', ['group' => 'account']);
     }
 
+// The /seller/... auth pages share these handlers with the customer ones and
+// differ only in which kind of account they create or look up.
+function AccountModule_audience()
+{
+        return strpos(trim(get_request_uri(), '/'), 'seller/') === 0 ? 'seller' : 'customer';
+    }
+
+function AccountModule_base()
+{
+        return AccountModule_audience() == 'seller' ? '/seller' : '';
+    }
+
 function AccountModule_registerForm()
 {
         if (AccountModule_redirectWhenSignedIn()){
@@ -36,6 +48,8 @@ function AccountModule_registerForm()
         }
 
         return [
+            'audience' => AccountModule_audience(),
+            'base' => AccountModule_base(),
             'flash' => take_flash(),
             'email' => (string) (get_request_param('email') ?? ''),
             'phone' => (string) (get_request_param('phone') ?? ''),
@@ -57,10 +71,11 @@ function AccountModule_register()
                 $emailValue,
                 $password,
                 $phoneValue,
-                new Address((string) (get_request_param('address') ?? ''))
+                new Address((string) (get_request_param('address') ?? '')),
+                AccountModule_audience()
             );
 
-            $account = User_login($phoneValue, $password);
+            $account = User_login($phoneValue, $password, AccountModule_audience());
 
             // The account exists either way. If the code could not be issued the
             // verify page says so and offers to send another, which is a better
@@ -76,7 +91,7 @@ function AccountModule_register()
             redirect('/verify');
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/register?email=' . urlencode($email) . '&phone=' . urlencode($phone));
+            redirect(AccountModule_base() . '/register?email=' . urlencode($email) . '&phone=' . urlencode($phone));
         }
     }
 
@@ -93,7 +108,7 @@ function AccountModule_verifyForm()
 
         if (User_isVerified($account)){
             set_flash('Your phone number is already verified', 'success');
-            redirect('/account');
+            redirect(AccountModule_homeFor($account));
             return;
         }
 
@@ -122,8 +137,13 @@ function AccountModule_verify()
                 (int) $account['id'],
                 new VerificationCode((string) (get_request_param('code') ?? ''))
             );
-            set_flash('Your phone number is verified. Your wallet is open for business.', 'success');
-            redirect('/account');
+            set_flash(
+                User_isSeller($account)
+                    ? 'Your phone number is verified.'
+                    : 'Your phone number is verified. Your wallet is open for business.',
+                'success'
+            );
+            redirect(AccountModule_homeFor($account));
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
             redirect('/verify');
@@ -152,6 +172,8 @@ function AccountModule_resend()
 function AccountModule_forgotForm()
 {
         return [
+            'audience' => AccountModule_audience(),
+            'base' => AccountModule_base(),
             'phone' => (string) (get_request_param('phone') ?? ''),
             'flash' => take_flash(),
         ];
@@ -165,21 +187,23 @@ function AccountModule_forgot()
 
         try {
             $phoneValue = new LoginPhone($phone);
-            User_startPasswordReset($phoneValue);
+            User_startPasswordReset($phoneValue, AccountModule_audience());
             $phone = $phoneValue->value();
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/forgot?phone=' . urlencode($phone));
+            redirect(AccountModule_base() . '/forgot?phone=' . urlencode($phone));
             return;
         }
 
         set_flash('If that number has an account, a reset code is on its way to it.', 'success');
-        redirect('/reset?phone=' . urlencode($phone));
+        redirect(AccountModule_base() . '/reset?phone=' . urlencode($phone));
     }
 
 function AccountModule_resetForm()
 {
         return [
+            'audience' => AccountModule_audience(),
+            'base' => AccountModule_base(),
             'phone' => (string) (get_request_param('phone') ?? ''),
             'settings' => Verification_settings(),
             'flash' => take_flash(),
@@ -195,14 +219,15 @@ function AccountModule_reset()
             User_resetPasswordWithCode(
                 $phoneValue,
                 new VerificationCode((string) (get_request_param('code') ?? '')),
-                new Password((string) (get_request_param('password') ?? ''))
+                new Password((string) (get_request_param('password') ?? '')),
+                AccountModule_audience()
             );
 
             set_flash('Your password is changed. Sign in with it.', 'success');
-            redirect('/login?phone=' . urlencode($phoneValue->value()));
+            redirect(AccountModule_base() . '/login?phone=' . urlencode($phoneValue->value()));
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/reset?phone=' . urlencode($phone));
+            redirect(AccountModule_base() . '/reset?phone=' . urlencode($phone));
         }
     }
 
@@ -213,6 +238,8 @@ function AccountModule_loginForm()
         }
 
         return [
+            'audience' => AccountModule_audience(),
+            'base' => AccountModule_base(),
             'flash' => take_flash(),
             'phone' => (string) (get_request_param('phone') ?? ''),
             'next' => local_path((string) (get_request_param('next') ?? ''), '/account'),
@@ -234,17 +261,18 @@ function AccountModule_login()
         try {
             $account = User_login(
                 new LoginPhone($phone),
-                new Password((string) (get_request_param('password') ?? ''))
+                new Password((string) (get_request_param('password') ?? '')),
+                AccountModule_audience()
             );
         } catch (Exception $e) {
             set_flash($e->getMessage(), 'error');
-            redirect('/login?phone=' . urlencode($phone));
+            redirect(AccountModule_base() . '/login?phone=' . urlencode($phone));
             return;
         }
 
         if ($account === null){
             set_flash('Those sign in details do not match an account', 'error');
-            redirect('/login?phone=' . urlencode($phone));
+            redirect(AccountModule_base() . '/login?phone=' . urlencode($phone));
             return;
         }
 
@@ -266,9 +294,8 @@ function AccountModule_homeFor(array $account)
             return '/admin';
         }
 
-        $merchant = Merchant_findByUser($id);
-        if ($merchant !== null && $merchant !== false && $merchant['status'] == 'approved'){
-            return '/merchant';
+        if (User_isSeller($account)){
+            return Merchant_findByUser($id) === null ? '/sell/apply' : '/merchant';
         }
 
         return '/account';
@@ -276,10 +303,12 @@ function AccountModule_homeFor(array $account)
 
 function AccountModule_logout()
 {
+        $wasSeller = User_isSeller(User_current());
+
         User_logout();
 
         set_flash('You are signed out', 'success');
-        redirect('/products');
+        redirect($wasSeller ? '/seller/login' : '/products');
     }
 
 function AccountModule_index()
@@ -412,10 +441,12 @@ function AccountModule_update()
         redirect('/account');
     }
 
+// A signed in customer may still open the seller pages, to start or use their
+// separate seller account.
 function AccountModule_redirectWhenSignedIn()
 {
-        if (User_isLoggedIn()){
-            redirect('/account');
+        if (User_isLoggedIn() && (User_isSeller(User_current()) || AccountModule_audience() == 'customer')){
+            redirect(AccountModule_homeFor(User_current()));
             return true;
         }
 

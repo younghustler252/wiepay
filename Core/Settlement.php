@@ -14,7 +14,10 @@ function Settlement_settings()
             $holdDays = 0.0;
         }
 
+        $commission = (float) ($config['commission_percent'] ?? 0);
+
         return [
+            'commission_percent' => round(min(100.0, max(0.0, $commission)), 2),
             'hold_days' => $holdDays,
         ];
     }
@@ -183,10 +186,16 @@ function Settlement_schedule(int $orderId, int $merchantId, string $deliveredAt,
             return $existing;
         }
 
-        $amount = Settlement_amountForMerchant($orderId, $merchantId);
-        if ($amount <= 0){
+        $gross = Settlement_amountForMerchant($orderId, $merchantId);
+        if ($gross <= 0){
             throw new Exception("There is nothing to settle for that merchant on this order");
         }
+
+        // The rate in force now is written on the row, so a later change does
+        // not rewrite what a seller was already told they would get.
+        $rate = Settlement_settings()['commission_percent'];
+        $commission = round($gross * $rate / 100, 2);
+        $amount = round($gross - $commission, 2);
 
         $seller = Merchant_findById($merchantId);
         if ($seller === null){
@@ -199,9 +208,9 @@ function Settlement_schedule(int $orderId, int $merchantId, string $deliveredAt,
 
         db_query(
             "INSERT INTO merchant_settlements"
-            . " (merchant_id, order_id, amount, status, delivered_at, due_at, settled_at, reference, created_at)"
-            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [$merchantId, $orderId, $amount, 'pending', $deliveredAt, $dueAt, null, $reference, $createdAt]
+            . " (merchant_id, order_id, gross_amount, commission_rate, commission_amount, amount, status, delivered_at, due_at, settled_at, reference, created_at)"
+            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [$merchantId, $orderId, $gross, $rate, $commission, $amount, 'pending', $deliveredAt, $dueAt, null, $reference, $createdAt]
         );
 
         $id = (int) db_insert_id();
@@ -261,7 +270,10 @@ function Settlement_release(array $settlement)
 
         $opened = db_begin_transaction();
         try {
-            Wallet_credit($userId, new PositiveMoney($amount), new PaymentReference($reference), 'settlement');
+            // A 100% commission leaves nothing to pay.
+            if ($amount > 0){
+                Wallet_credit($userId, new PositiveMoney($amount), new PaymentReference($reference), 'settlement');
+            }
 
             db_query(
                 "UPDATE merchant_settlements SET status = ?, settled_at = ? WHERE id = ? AND status = ?",

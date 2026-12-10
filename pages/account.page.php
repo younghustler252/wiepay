@@ -12,6 +12,12 @@ if (!is_array($data)) {
 }
 extract($data);
 fe_start($data);
+
+if (User_isSeller($account)) {
+    include 'templates/seller_account.tpl.php';
+    fe_stop();
+    return;
+}
 ?>
 <?php
 $plans = $plans ?? [];

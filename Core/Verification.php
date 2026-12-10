@@ -12,6 +12,7 @@ function Verification_purposes()
         return [
             'account' => 'Account verification',
             'password_reset' => 'Password reset',
+            'counter_sale' => 'Counter sale approval',
         ];
     }
 
@@ -40,7 +41,7 @@ function Verification_guardPurpose(string $purpose)
     }
 
 // Issuing retires whatever was outstanding, so the code in the newest email// is the only one that opens the door.
-function Verification_issue(int $userId, string $purpose)
+function Verification_issue(int $userId, string $purpose, string $context = '')
 {
         Verification_guardPurpose($purpose);
 
@@ -77,7 +78,8 @@ function Verification_issue(int $userId, string $purpose)
             $account['phone'],
             $purpose,
             $code,
-            $expiresAt
+            $expiresAt,
+            $context
         ));
 
         return [
