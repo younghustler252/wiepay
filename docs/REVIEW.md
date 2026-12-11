@@ -11,7 +11,7 @@ reproduced on a throwaway copy; the rest comes from reading the code.
 
 ## Money handling
 
-- [ ] Make wallet balance checks and deductions a single atomic step.
+- [x] Make wallet balance checks and deductions a single atomic step.
 - [x] Require customer approval for counter (wallet code) sales.
 - [ ] Require more than the merchant's own confirmation before a payout; skip cancelled orders.
 - [ ] Add a Paystack webhook; do not treat pending transfers as complete or time-outs as failed.

@@ -263,16 +263,33 @@ function Wallet_failTopup(PaymentReference $reference)
         );
     }
 
+// Every spend goes through here. The balance test is part of the update itself,
+// so two payments arriving together cannot both pass on the same money. Returns
+// false, changing nothing, when the wallet does not hold enough.
+function Wallet_take(int $userId, float $amount)
+{
+        // The tolerance and rounding are for SQLite, which keeps money as floats.
+        return db_query(
+            "UPDATE users SET wallet_balance = ROUND(wallet_balance - ?, 2) WHERE id = ? AND wallet_balance + 0.001 >= ? + 0",
+            [$amount, $userId, $amount]
+        )->rowCount() === 1;
+    }
+
+function Wallet_guardTake(int $userId, float $amount)
+{
+        if (!Wallet_take($userId, $amount)){
+            throw new Exception(
+                "Your wallet balance is " . format_money(Wallet_balance($userId))
+                . ", which is short of " . format_money($amount)
+            );
+        }
+    }
+
 function Wallet_debit(int $userId, PositiveMoney $amount, PaymentReference $reference)
 {
         $opened = db_begin_transaction();
         try {
-            $balance = Wallet_balance($userId);
-            if ($balance < $amount->value()){
-                throw new Exception("Your wallet balance is " . format_money($balance) . ", which is short of " . format_money($amount->value()));
-            }
-
-            db_query("UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?", [$amount->value(), $userId]);
+            Wallet_guardTake($userId, $amount->value());
             db_query(
                 "INSERT INTO wallet_transactions (user_id, reference, type, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 [$userId, $reference->value(), 'debit', $amount->value(), 'success', date('Y-m-d H:i:s')]
@@ -406,19 +423,11 @@ function Wallet_redeem(int $userId, RedeemAmount $amount)
             throw new Exception("Save a bank account before withdrawing");
         }
 
-        $balance = Wallet_balance($userId);
-        if ($balance < $amount->value()){
-            throw new Exception(
-                "Your wallet balance is " . format_money($balance)
-                . ", which is short of " . format_money($amount->value())
-            );
-        }
-
         $reference = new PaymentReference(generate_reference('REDEEM'));
 
         $opened = db_begin_transaction();
         try {
-            db_query("UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?", [$amount->value(), $userId]);
+            Wallet_guardTake($userId, $amount->value());
             db_query(
                 "INSERT INTO wallet_transactions (user_id, reference, type, amount, status, created_at)"
                 . " VALUES (?, ?, ?, ?, ?, ?)",
@@ -483,11 +492,15 @@ function Wallet_failRedeem(PaymentReference $reference, int $userId, float $amou
 {
         $opened = db_begin_transaction();
         try {
-            db_query(
+            $claimed = db_query(
                 "UPDATE wallet_transactions SET status = ? WHERE reference = ? AND status = ?",
                 ['failed', $reference->value(), 'pending']
-            );
-            db_query("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", [$amount, $userId]);
+            )->rowCount() === 1;
+
+            // Refund only the withdrawal this call marked as failed.
+            if ($claimed){
+                db_query("UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?", [$amount, $userId]);
+            }
             if ($opened){
                 db_commit();
             }
