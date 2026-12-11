@@ -7,7 +7,7 @@ reproduced on a throwaway copy; the rest comes from reading the code.
 
 - [x] **App fails on Linux (confirmed).** `load_modules()` loads `Modules/*` but the folder is `modules/`.
 - [x] **Wallet top-up completion (confirmed).** `Wallet_completeTopup` must only credit when it actually moves a transaction out of its unpaid state.
-- [ ] **Repository contents.** Remove `wiepay-full-project.zip` (contains a database and logs) and clear it from git history.
+- [ ] **Repository contents.** `wiepay-full-project.zip` (contains a database and logs) is removed from the files; it still has to be cleared from git history.
 
 ## Money handling
 

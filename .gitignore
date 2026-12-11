@@ -2,3 +2,4 @@ storage/
 *.sqlite
 /myapp
 /*.txt
+*.zip
