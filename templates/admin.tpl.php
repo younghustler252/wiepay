@@ -153,7 +153,7 @@ if (!$logoSrc && is_file(__DIR__ . '/../assets/wiepay-logo.png')) {
 })();
 </script>
 <?php include 'templates/partials/soft-nav.tpl.php'; ?>
-<script src="<?php echo url('/assets/js/phone-input.js'); ?>" defer data-soft-persist></script>
-<script src="<?php echo url('/assets/js/address-search.js'); ?>" defer data-soft-persist></script>
+<script data-soft-persist><?php readfile(__DIR__ . '/../assets/js/phone-input.js'); ?></script>
+<script data-soft-persist><?php readfile(__DIR__ . '/../assets/js/address-search.js'); ?></script>
 </body>
 </html>
