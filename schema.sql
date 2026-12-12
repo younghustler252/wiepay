@@ -395,6 +395,7 @@ CREATE TABLE bnpl_installments (
     channel VARCHAR(20) NOT NULL DEFAULT '',
     reference VARCHAR(100) NOT NULL,
     attempts INT NOT NULL DEFAULT 0,
+    attempted_at DATETIME NULL,
     last_error VARCHAR(255) NOT NULL DEFAULT '',
     paid_at DATETIME NULL,
     created_at DATETIME NOT NULL,
@@ -417,4 +418,36 @@ CREATE TABLE cron_runs (
     finished_at DATETIME NULL,
     PRIMARY KEY (id),
     KEY cron_runs_job_index (job, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Salary details a customer sends to be allowed to pay later. status is
+-- 'pending', 'approved' or 'rejected'; verified_salary is the reviewer's figure.
+CREATE TABLE paylater_profiles (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL,
+    employer VARCHAR(190) NOT NULL,
+    pay_day INT NOT NULL,
+    declared_salary DECIMAL(12,2) NOT NULL,
+    verified_salary DECIMAL(12,2) NULL,
+    status VARCHAR(20) NOT NULL,
+    review_note VARCHAR(255) NOT NULL DEFAULT '',
+    reviewed_by INT UNSIGNED NULL,
+    reviewed_at DATETIME NULL,
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY paylater_profiles_user_id_unique (user_id),
+    KEY paylater_profiles_status_index (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE paylater_documents (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    profile_id INT UNSIGNED NOT NULL,
+    type VARCHAR(40) NOT NULL,
+    path VARCHAR(255) NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    size INT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    KEY paylater_documents_profile_id_index (profile_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

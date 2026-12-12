@@ -91,3 +91,22 @@ function MediaModule_kycDocument()
         Upload_stream($document['path'], $document['mime_type'], $document['original_name'], true);
     }
 
+
+// Bank statements and payslips: the customer's own, or a reviewer's to read.
+function MediaModule_paylaterDocument()
+{
+        $document = PayLater_findDocument((int) (get_request_param('id') ?? 0));
+        $profile = $document === null ? null : PayLater_findById((int) $document['profile_id']);
+
+        if ($profile === null){
+            throw new Exception("404");
+        }
+
+        $isOwner = User_isLoggedIn() && (int) $profile['user_id'] === User_id();
+
+        if (!$isOwner && !Access_can('paylater.view')){
+            throw new Exception("404");
+        }
+
+        Upload_stream($document['path'], $document['mime_type'], $document['original_name'], true);
+    }

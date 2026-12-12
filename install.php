@@ -371,6 +371,23 @@ function install_sale_prices()
     echo "On sale:          {$onSale} products carry a previous price\n";
 }
 
+// Ada is already approved, so pay later can be tried straight away.
+function install_paylater_demo()
+{
+    $ada = db_fetch("SELECT id FROM users WHERE email = ?", ['ada@example.com']);
+
+    if ($ada === null || db_fetch("SELECT id FROM paylater_profiles WHERE user_id = ?", [(int) $ada['id']]) !== null) {
+        return;
+    }
+
+    $now = date('Y-m-d H:i:s');
+    db_query(
+        "INSERT INTO paylater_profiles (user_id, employer, pay_day, declared_salary, verified_salary, status, reviewed_at, created_at)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [(int) $ada['id'], 'Demo Employer Ltd', 25, 200000, 200000, 'approved', $now, $now]
+    );
+}
+
 // Two shoppers and what they thought. Reviews need real accounts behind them:
 // the author's name and whether they actually bought the thing are both read
 // back from the users and orders tables, never stored on the review.
@@ -637,6 +654,8 @@ try {
         'product_images',
         'products',
         'merchant_documents',
+        'paylater_documents',
+        'paylater_profiles',
         'merchants',
         'categories',
         'role_permissions',
@@ -675,6 +694,7 @@ try {
     install_product_images();
     install_sale_prices();
     install_reviews();
+    install_paylater_demo();
     install_wallet_codes();
 
     echo "\nCatalogue is now " . db_count("SELECT * FROM products") . " products,"

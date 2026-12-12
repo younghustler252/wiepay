@@ -46,6 +46,13 @@ function SmsModule_WalletRedeemedHook(WalletRedeemedHook $hook)
         SmsModule_toUser($hook->userId, SmsModule_platform() . ": " . format_money($hook->amount) . " withdrawn to {$hook->bankName} {$hook->accountNumber}.");
     }
 
+function SmsModule_PayLaterDecidedHook(PayLaterDecidedHook $hook)
+{
+        SmsModule_toUser($hook->userId, SmsModule_platform() . ($hook->approved
+            ? ': you are approved to pay later. Your limit is in your account.'
+            : ": your pay later application was not approved. Reason: {$hook->reason}"));
+    }
+
 function SmsModule_MerchantApprovedHook(MerchantApprovedHook $hook)
 {
         SmsModule_toUser($hook->userId, SmsModule_platform() . ": {$hook->businessName} is approved. You can now list products.");

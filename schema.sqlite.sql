@@ -320,6 +320,7 @@ CREATE TABLE bnpl_installments (
     channel TEXT NOT NULL DEFAULT '',
     reference TEXT NOT NULL UNIQUE,
     attempts INTEGER NOT NULL DEFAULT 0,
+    attempted_at TEXT NULL,
     last_error TEXT NOT NULL DEFAULT '',
     paid_at TEXT NULL,
     created_at TEXT NOT NULL
@@ -339,3 +340,32 @@ CREATE TABLE cron_runs (
 );
 
 CREATE INDEX cron_runs_job_index ON cron_runs (job, id);
+
+CREATE TABLE paylater_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    employer TEXT NOT NULL,
+    pay_day INTEGER NOT NULL,
+    declared_salary NUMERIC NOT NULL,
+    verified_salary NUMERIC NULL,
+    status TEXT NOT NULL,
+    review_note TEXT NOT NULL DEFAULT '',
+    reviewed_by INTEGER NULL,
+    reviewed_at TEXT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX paylater_profiles_status_index ON paylater_profiles (status);
+
+CREATE TABLE paylater_documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    path TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX paylater_documents_profile_id_index ON paylater_documents (profile_id);

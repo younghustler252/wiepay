@@ -19,7 +19,7 @@ fe_start($data);
     <?php
     $howItWorks = [
         ['icon' => 'fa-cart-shopping', 'title' => 'Choose at checkout', 'text' => 'Pick ' . implode(', ', $settings['choices']) . ' payments on eligible orders.'],
-        ['icon' => 'fa-calendar-check', 'title' => 'Pay the first part today', 'text' => 'The rest is collected ' . (int) $settings['interval_days'] . ' days apart.'],
+        ['icon' => 'fa-calendar-check', 'title' => 'Pay the first part today', 'text' => 'The rest is collected on your pay day each month.'],
         ['icon' => 'fa-wallet', 'title' => 'Stay in control', 'text' => 'Pay any instalment early and see exactly what is left.'],
     ];
     ?>
@@ -33,8 +33,8 @@ fe_start($data);
         <p class="mb-2 text-xs font-semibold text-secondary"><?php echo htmlspecialchars($platform); ?> &middot; Buy now, pay later</p>
         <h2 class="m-0 text-2xl font-bold sm:text-3xl">One basket. Smaller payments.</h2>
         <p class="mt-3 mb-0 max-w-lg text-sm opacity-70">
-            Choose instalments at the checkout and see every payment before you commit.
-            You need an account so we can collect each one.
+            For salary earners. Apply once with proof of your salary, then choose instalments
+            at the checkout and see every payment before you commit.
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
             <a class="btn btn-accent min-h-12 px-6" href="<?php echo url('/register'); ?>">Create an account</a>
@@ -108,6 +108,8 @@ if ($nextDue !== null) {
     'back_label' => 'Back to account',
 ], ''); ?>
 
+<?php include __DIR__ . '/../templates/paylater_card.tpl.php'; ?>
+
 <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
     <?php load_template('balance_card', [
         'balance' => $balance,
@@ -139,9 +141,8 @@ if ($nextDue !== null) {
     ], ''); ?>
 
     <p class="mb-3 text-sm text-muted-foreground">
-        At the checkout you choose <?php echo htmlspecialchars(implode(', ', $settings['choices'])); ?> payments,
-        <?php echo (int) $settings['interval_days']; ?> days apart. We try the wallet first,
-        then your saved card, and give up after <?php echo (int) $settings['max_attempts']; ?> attempts.
+        The first payment is taken at the checkout and the rest on your pay day each month. We try
+        the wallet first, then your saved card, once a day, and give up after <?php echo (int) $settings['max_attempts']; ?> attempts.
     </p>
 
     <p class="m-0 flex flex-wrap items-center gap-2 text-sm">

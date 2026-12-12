@@ -848,3 +848,14 @@ The only JavaScript in the app is a few inline blocks in the pages that need one
 home page slider, the product gallery, and the counter's QR scanner, which is also the
 only thing that reaches for a library, and only when the browser has no QR reader of its
 own.
+
+## Pay later eligibility
+
+Anyone can shop. Paying in instalments is for salary earners: the customer applies at
+`/bnpl/apply` with their employer, pay day, salary, a three month bank statement and a payslip,
+and an admin confirms the salary under **Pay later applications**. The band that salary falls
+in (Settings → Pay later eligibility) sets the monthly maximum, the number of payments and the
+most that can be owed. New borrowers get half until one plan is repaid, an overdue payment
+stops new credit, and the salary has to be shown again after six months. The first payment is
+taken at the checkout and the rest on the customer's pay day. The rules live in
+`Core/PayLater.php`.

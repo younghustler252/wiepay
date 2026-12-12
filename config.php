@@ -108,6 +108,15 @@ return [
         "minimum_total" => 10000,
         "max_attempts" => 3,
     ],
+    // Who may pay later. A band applies from its monthly salary upwards.
+    "paylater" => [
+        "band1_minimum" => 70000,  "band1_percent" => 20, "band1_months" => 3, "band1_ceiling" => 60000,
+        "band2_minimum" => 150000, "band2_percent" => 25, "band2_months" => 4, "band2_ceiling" => 300000,
+        "band3_minimum" => 350000, "band3_percent" => 30, "band3_months" => 6, "band3_ceiling" => 900000,
+        "band4_minimum" => 750000, "band4_percent" => 33, "band4_months" => 6, "band4_ceiling" => 2000000,
+        "starter_percent" => 50,
+        "valid_months" => 6,
+    ],
     // Scheduled work runs from cron.php. A token here also opens /cron/run for
     // hosts that can only call a URL on a timer; blank keeps that URL shut.
     "cron" => [

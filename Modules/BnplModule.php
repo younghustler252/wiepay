@@ -15,8 +15,6 @@ function BnplModule_SettingFilter(SettingFilter $settingFilter)
             [], 'The most payments an order may be split into. Nothing above this is offered, whatever the choices say.');
         $settingFilter->add('bnpl', 'bnpl.interval_choices', 'Choices offered', 'text', '2,3,4,6',
             [], 'What the customer picks from at the checkout, comma separated. Anything over the limit above is dropped.');
-        $settingFilter->add('bnpl', 'bnpl.interval_days', 'Days between payments', 'number', '30',
-            [], 'How far apart the expected payment dates fall.');
         $settingFilter->add('bnpl', 'bnpl.minimum_total', 'Smallest order', 'number', '10000',
             [], 'Orders below this are not offered instalments.');
         $settingFilter->add('bnpl', 'bnpl.max_attempts', 'Attempts before default', 'number', '3',
@@ -41,19 +39,21 @@ function BnplModule_PaymentMethodFilter(PaymentMethodFilter $paymentMethodFilter
             return;
         }
 
-        $previews = Bnpl_previews($paymentMethodFilter->total);
+        // Only the splits this customer's salary allows are offered.
+        $total = $paymentMethodFilter->total;
+        $standing = PayLater_standing(User_id());
+        $previews = array_filter(Bnpl_previews($total), function ($intervals) use ($standing, $total) {
+            return PayLater_refusal($standing, $total, (int) $intervals) === '';
+        }, ARRAY_FILTER_USE_KEY);
 
         if (empty($previews)){
             return;
         }
 
-        $settings = Bnpl_settings();
-
         $paymentMethodFilter->addMethod(
             'bnpl',
             'Pay in instalments',
-            'Split this order over ' . Bnpl_choicesSentence() . ' payments, '
-            . $settings['interval_days'] . ' days apart. The first is taken today.'
+            'The first payment is taken today, the rest on your pay day each month.'
         );
 
         $options = [];
@@ -69,7 +69,7 @@ function BnplModule_PaymentMethodFilter(PaymentMethodFilter $paymentMethodFilter
             'How many payments?',
             'select',
             $options,
-            (string) Bnpl_defaultChoice()
+            (string) array_key_first($previews)
         );
     }
 

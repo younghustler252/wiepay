@@ -24,6 +24,14 @@ $icons = [
 $lineCount = count($summary['items']);
 ?>
 
+<?php if (User_isLoggedIn() && Bnpl_eligible((float) $summary['total']) && !Checkout_methods($summary['total'])->has('bnpl')): ?>
+    <p class="card mb-4 text-sm">
+        <?php $standing = PayLater_standing(User_id()); ?>
+        Pay later: <?php echo htmlspecialchars(PayLater_refusal($standing, (float) $summary['total'], 2)); ?>.
+        <a class="font-bold text-primary" href="<?php echo url('/bnpl'); ?>">Details</a>
+    </p>
+<?php endif; ?>
+
 <?php load_template('components/page_header', [
     'title' => 'Checkout',
     'subtitle' => $account === null ? '' : 'Signed in as ' . ($account['email'] ?: $account['phone']),

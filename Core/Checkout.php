@@ -103,7 +103,9 @@ function Checkout_process(array $customer, string $paymentMethod, array $options
         }
 
         $intervals = (int) ($options['bnpl_intervals'] ?? 0);
+        $intervals = $intervals < 1 ? Bnpl_defaultChoice() : $intervals;
         Bnpl_guard($total, $intervals);
+        PayLater_guard((int) $account['id'], $total, $intervals);
 
         $customer['user_id'] = (int) $account['id'];
 
@@ -122,6 +124,7 @@ function Checkout_process(array $customer, string $paymentMethod, array $options
         }
 
         if ($result['status'] != 'paid') {
+            Bnpl_cancelPlan($plan);
             throw new Exception($result['reason'] ?? "That first instalment could not be taken");
         }
 

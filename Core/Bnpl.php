@@ -138,7 +138,7 @@ function Bnpl_guard(float $total, int $intervals = 0)
 }
 
 // Works the plan out in whole minor units so the parts always add back up to// the total, with any odd remainder carried by the payment made today.// Modules get the finished plan through BnplScheduleFilter before it counts.//// $intervals is the customer's choice; left at zero it falls to the smallest// offer, so a form that never asked still produces a plan.
-function Bnpl_schedule(float $total, int $intervals = 0, string $startAt = '')
+function Bnpl_schedule(float $total, int $intervals = 0, string $startAt = '', int $payDay = 0)
 {
     $settings = Bnpl_settings();
     $intervals = $intervals < 1 ? Bnpl_defaultChoice() : $intervals;
@@ -161,7 +161,10 @@ function Bnpl_schedule(float $total, int $intervals = 0, string $startAt = '')
         $installments[] = [
             'position' => $position,
             'amount' => round($amount / 100, 2),
-            'due_at' => Bnpl_dueDate($startAt, ($position - 1) * $intervalDays),
+            // Today's payment, then one on each pay day after it.
+            'due_at' => $payDay > 0 && $position > 1
+                ? PayLater_payDate($startAt, $payDay, $position - 1)
+                : Bnpl_dueDate($startAt, ($position - 1) * $intervalDays),
         ];
     }
 
@@ -236,12 +239,20 @@ function Bnpl_start(int $orderId, int $userId, float $total, int $intervals = 0)
     }
 
     $settings = Bnpl_settings();
-    $schedule = Bnpl_schedule($total, $intervals);
+    $intervals = $intervals < 1 ? Bnpl_defaultChoice() : $intervals;
     $reference = new PaymentReference(generate_reference('BNPL'));
     $now = date('Y-m-d H:i:s');
 
     $opened = db_begin_transaction();
     try {
+        // Holding the customer's row makes two checkouts take turns, so both
+        // cannot be measured against the same unused limit.
+        db_query("UPDATE users SET wallet_balance = wallet_balance WHERE id = ?", [$userId]);
+        PayLater_guard($userId, $total, $intervals);
+        $profile = PayLater_findByUser($userId);
+        $schedule = Bnpl_schedule($total, $intervals, '', (int) $profile['pay_day']);
+        Bnpl_cancelUnstarted($userId);
+
         db_query(
             "INSERT INTO bnpl_plans (order_id, user_id, reference, total, intervals, interval_days, status, created_at)"
                 . " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -319,6 +330,15 @@ function Bnpl_pay(array $installment, bool $allowRedirect = false)
         throw new Exception("That plan is already settled");
     }
 
+    if ($plan['status'] == 'cancelled') {
+        throw new Exception("That plan was cancelled. Place the order again.");
+    }
+
+    // Starting a plan is taking on credit, however long it has been waiting.
+    if ($plan['status'] == 'pending') {
+        PayLater_guard((int) $plan['user_id'], (float) $plan['total'], (int) $plan['intervals']);
+    }
+
     $installment = Bnpl_claim($installment);
 
     if ($installment === null) {
@@ -341,7 +361,7 @@ function Bnpl_pay(array $installment, bool $allowRedirect = false)
                 $reference
             );
 
-            return Bnpl_settle($installment, 'wallet');
+            return Bnpl_settle($installment, 'wallet', $reference->value());
         } catch (Exception $e) {
             // A balance can move between the check and the debit, so a short
             // wallet falls through to the card rather than ending the attempt.
@@ -361,7 +381,7 @@ function Bnpl_pay(array $installment, bool $allowRedirect = false)
             );
 
             if (!empty($charge['success'])) {
-                return Bnpl_settle($installment, 'paystack');
+                return Bnpl_settle($installment, 'paystack', $reference->value());
             }
 
             $reason = (string) ($charge['message'] ?? 'The saved card was declined');
@@ -385,8 +405,8 @@ function Bnpl_claim(array $installment)
     $attempts = (int) $installment['attempts'];
 
     $statement = db_query(
-        "UPDATE bnpl_installments SET attempts = ? WHERE id = ? AND status <> ? AND attempts = ?",
-        [$attempts + 1, (int) $installment['id'], 'paid', $attempts]
+        "UPDATE bnpl_installments SET attempts = ?, attempted_at = ? WHERE id = ? AND status <> ? AND attempts = ?",
+        [$attempts + 1, date('Y-m-d H:i:s'), (int) $installment['id'], 'paid', $attempts]
     );
 
     if ($statement->rowCount() < 1) {
@@ -449,6 +469,10 @@ function Bnpl_confirmPaystackPayment(PaymentReference $reference)
 
     $payment = Paystack_verify($reference);
 
+    if (empty($payment['success']) && $plan['status'] == 'cancelled') {
+        return ['status' => 'failed', 'reason' => 'That payment was not completed', 'installment' => $installment, 'plan' => $plan];
+    }
+
     if (empty($payment['success'])) {
         return Bnpl_fail($installment, 'That payment was not completed');
     }
@@ -464,17 +488,48 @@ function Bnpl_confirmPaystackPayment(PaymentReference $reference)
         PaymentAuthorization_remember((int) $plan['user_id'], Paystack_email((string) $account['email'], $account['phone']), $payment['authorization']);
     }
 
-    return Bnpl_settle($installment, 'paystack');
+    return Bnpl_settle($installment, 'paystack', $reference->value());
 }
 
-function Bnpl_settle(array $installment, string $channel)
+function Bnpl_settle(array $installment, string $channel, string $paymentReference = '')
 {
     $now = date('Y-m-d H:i:s');
+    $plan = Bnpl_findPlan((int) $installment['plan_id']);
 
-    db_query(
-        "UPDATE bnpl_installments SET status = ?, channel = ?, paid_at = ?, last_error = ? WHERE id = ? AND status <> ?",
-        ['paid', $channel, $now, '', (int) $installment['id'], 'paid']
-    );
+    // Another checkout can drop an unstarted plan while its payment is going
+    // through. Both take the customer's row, so one of them sees the other.
+    $opened = db_begin_transaction();
+    try {
+        db_query("UPDATE users SET wallet_balance = wallet_balance WHERE id = ?", [(int) $plan['user_id']]);
+        $statement = db_query(
+            "UPDATE bnpl_installments SET status = ?, channel = ?, paid_at = ?, last_error = ?"
+                . " WHERE id = ? AND status <> ?"
+                . " AND EXISTS (SELECT 1 FROM bnpl_plans WHERE bnpl_plans.id = bnpl_installments.plan_id AND bnpl_plans.status <> ?)",
+            ['paid', $channel, $now, '', (int) $installment['id'], 'paid', 'cancelled']
+        );
+        $recorded = $statement->rowCount() > 0;
+
+        if ($opened) {
+            db_commit();
+        }
+    } catch (Exception $e) {
+        if ($opened) {
+            db_rollback();
+        }
+        throw $e;
+    }
+
+    $plan = Bnpl_findPlan((int) $installment['plan_id']);
+
+    if (!$recorded && $plan['status'] == 'cancelled') {
+        return Bnpl_refundCancelled(
+            $installment,
+            $plan,
+            $paymentReference !== ''
+                ? $paymentReference
+                : Bnpl_attemptReference($installment['reference'], (int) $installment['attempts'])
+        );
+    }
 
     $installment = Bnpl_findInstallment((int) $installment['id']);
     $plan = Bnpl_findPlan((int) $installment['plan_id']);
@@ -599,7 +654,7 @@ function Bnpl_settleWhenComplete(array $plan)
 
 function Bnpl_markDefaulted(array $plan, string $reason)
 {
-    if ($plan['status'] == 'defaulted' || $plan['status'] == 'settled') {
+    if (in_array($plan['status'], ['defaulted', 'settled', 'cancelled'], true)) {
         return $plan;
     }
 
@@ -644,8 +699,10 @@ function Bnpl_due(string $now, int $limit = 50)
         "SELECT bnpl_installments.* FROM bnpl_installments"
             . " JOIN bnpl_plans ON bnpl_plans.id = bnpl_installments.plan_id"
             . " WHERE bnpl_installments.status = ? AND bnpl_installments.due_at <= ? AND bnpl_plans.status = ?"
+            // A salary can land late, so a failed try waits a day for the next.
+            . " AND (bnpl_installments.attempted_at IS NULL OR bnpl_installments.attempted_at <= ?)"
             . " ORDER BY bnpl_installments.due_at ASC, bnpl_installments.id ASC LIMIT {$limit}",
-        ['pending', $now, 'active']
+        ['pending', $now, 'active', date('Y-m-d H:i:s', strtotime($now . ' -23 hours'))]
     );
 }
 
@@ -766,6 +823,7 @@ function Bnpl_statuses()
         'active' => 'Paying',
         'settled' => 'Settled',
         'defaulted' => 'Defaulted',
+        'cancelled' => 'Cancelled',
     ];
 }
 
@@ -795,4 +853,49 @@ function Bnpl_baseReference(string $attemptReference)
     $separator = strrpos($attemptReference, '-');
 
     return $separator === false ? $attemptReference : substr($attemptReference, 0, $separator);
+}
+
+// Money that arrives for a dropped plan goes to the customer's wallet.
+function Bnpl_refundCancelled(array $installment, array $plan, string $paymentReference)
+{
+    Wallet_credit(
+        (int) $plan['user_id'],
+        new PositiveMoney((float) $installment['amount']),
+        new PaymentReference('REFUND-' . $paymentReference),
+        'refund'
+    );
+
+    return [
+        'status' => 'failed',
+        'reason' => 'That order was cancelled, so your payment is now in your wallet',
+        'installment' => $installment,
+        'plan' => $plan,
+    ];
+}
+
+// A plan whose first payment never cleared is dropped, along with its order.
+function Bnpl_cancelPlan(array $plan)
+{
+    $statement = db_query(
+        "UPDATE bnpl_plans SET status = ? WHERE id = ? AND status = ?"
+            . " AND NOT EXISTS (SELECT 1 FROM bnpl_installments WHERE bnpl_installments.plan_id = bnpl_plans.id AND bnpl_installments.status = ?)",
+        ['cancelled', (int) $plan['id'], 'pending', 'paid']
+    );
+
+    if ($statement->rowCount() < 1) {
+        return;
+    }
+
+    $order = Order_findById((int) $plan['order_id']);
+
+    if ($order !== null) {
+        Order_markFailed(new PaymentReference($order['reference']));
+    }
+}
+
+function Bnpl_cancelUnstarted(int $userId)
+{
+    foreach (db_fetch_all("SELECT * FROM bnpl_plans WHERE user_id = ? AND status = ?", [$userId, 'pending']) as $plan) {
+        Bnpl_cancelPlan($plan);
+    }
 }
