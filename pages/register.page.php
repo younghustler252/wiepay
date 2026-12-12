@@ -60,7 +60,7 @@ fe_start($data);
 
             <div class="field">
                 <label class="label" for="phone">Phone number</label>
-                <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="phone" type="tel" name="phone" required
+                <input class="input aria-invalid:border-destructive aria-invalid:ring-destructive/15" id="phone" type="tel" data-phone name="phone" required
                        autocomplete="tel" inputmode="tel" placeholder="0803 123 4567" aria-describedby="phone-error"
                        value="<?php echo htmlspecialchars($phone); ?>">
                 <p id="phone-error" class="mt-1.5 hidden text-xs font-semibold text-destructive" role="alert"></p>

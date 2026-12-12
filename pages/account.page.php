@@ -331,7 +331,7 @@ $renderOrder = function (array $order) use ($orderMeta) {
 
             <div class="field">
                 <label class="label" for="phone">Phone (used to sign in)</label>
-                <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel" required
+                <input class="input" id="phone" type="tel" data-phone name="phone" inputmode="tel" autocomplete="tel" required
                        value="<?php echo htmlspecialchars($account['phone']); ?>">
             </div>
 
@@ -348,7 +348,7 @@ $renderOrder = function (array $order) use ($orderMeta) {
 
             <div class="field">
                 <label class="label" for="address">Delivery address</label>
-                <textarea class="input" id="address" name="address" rows="3" autocomplete="street-address"><?php echo htmlspecialchars($account['address']); ?></textarea>
+                <textarea data-address="<?php echo url('/address/search'); ?>" class="input" id="address" name="address" rows="3" autocomplete="street-address"><?php echo htmlspecialchars($account['address']); ?></textarea>
             </div>
 
             <button class="btn btn-block" type="submit">Save details</button>

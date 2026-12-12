@@ -93,14 +93,14 @@ $lineCount = count($summary['items']);
                 </div>
                 <div class="field">
                     <label class="label" for="phone">Phone</label>
-                    <input class="input" id="phone" type="tel" name="phone" required inputmode="tel" autocomplete="tel"
+                    <input class="input" id="phone" type="tel" data-phone name="phone" required inputmode="tel" autocomplete="tel"
                            value="<?php echo htmlspecialchars($account === null ? '' : $account['phone']); ?>">
                 </div>
             </div>
 
             <div class="field mb-0">
                 <label class="label" for="address">Delivery address</label>
-                <textarea class="input" id="address" name="address" rows="3" required autocomplete="street-address"><?php echo htmlspecialchars($account === null ? '' : $account['address']); ?></textarea>
+                <textarea data-address="<?php echo url('/address/search'); ?>" class="input" id="address" name="address" rows="3" required autocomplete="street-address"><?php echo htmlspecialchars($account === null ? '' : $account['address']); ?></textarea>
             </div>
         </section>
 

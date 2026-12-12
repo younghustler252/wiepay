@@ -56,7 +56,7 @@ fe_start($data);
                 <label class="label" for="phone">Phone number</label>
                 <div class="relative">
                     <i class="fas fa-phone pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                    <input class="input pl-11" id="phone" type="tel" name="phone" required
+                    <input class="input pl-11" id="phone" type="tel" data-phone name="phone" required
                            autocomplete="username" inputmode="tel"
                            placeholder="0803 123 4567"
                            value="<?php echo htmlspecialchars($phone); ?>">

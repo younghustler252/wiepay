@@ -55,7 +55,7 @@ fe_start($data);
                 </div>
                 <div class="field">
                     <label class="label" for="business_phone">Business phone</label>
-                    <input class="input" id="business_phone" type="tel" name="business_phone" inputmode="tel" autocomplete="tel"
+                    <input class="input" id="business_phone" type="tel" data-phone name="business_phone" inputmode="tel" autocomplete="tel"
                            value="<?php echo htmlspecialchars($account === null ? '' : $account['phone']); ?>">
                 </div>
             </div>

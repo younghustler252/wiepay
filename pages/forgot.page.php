@@ -48,7 +48,7 @@ fe_start($data);
                 <label class="label" for="phone">Phone number</label>
                 <div class="relative">
                     <i class="fas fa-phone pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true"></i>
-                    <input class="input pl-11" id="phone" type="tel" name="phone" required autofocus
+                    <input class="input pl-11" id="phone" type="tel" data-phone name="phone" required autofocus
                            autocomplete="tel" inputmode="tel"
                            placeholder="The number you signed up with"
                            value="<?php echo htmlspecialchars($phone); ?>">

@@ -108,6 +108,15 @@ return [
         "minimum_total" => 10000,
         "max_attempts" => 3,
     ],
+    // Address search for the checkout and account forms. Photon is free and
+    // keyless but meant for light use; point provider_url at your own Photon
+    // or any service that answers in the same GeoJSON shape for heavy traffic.
+    "address" => [
+        "provider_url" => "https://photon.komoot.io/api/",
+        "countries" => ["NG"],
+        "bbox" => "2.6,4.2,14.7,13.9",
+        "timeout" => 4,
+    ],
     // Who may pay later. A band applies from its monthly salary upwards.
     "paylater" => [
         "band1_minimum" => 70000,  "band1_percent" => 20, "band1_months" => 3, "band1_ceiling" => 60000,

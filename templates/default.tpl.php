@@ -151,5 +151,7 @@ $favicon = 'data:image/svg+xml,' . rawurlencode(
 <?php include 'templates/partials/scripts.tpl.php'; ?>
 <?php include 'templates/partials/soft-nav.tpl.php'; ?>
 
+<script src="<?php echo url('/assets/js/phone-input.js'); ?>" defer data-soft-persist></script>
+<script src="<?php echo url('/assets/js/address-search.js'); ?>" defer data-soft-persist></script>
 </body>
 </html>
