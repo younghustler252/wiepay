@@ -42,9 +42,12 @@ function AddressSearch_find(string $query)
     ]);
     $body = curl_exec($handle);
     $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+    $problem = curl_error($handle);
     curl_close($handle);
 
     if ($body === false || $status !== 200) {
+        // Shows in the PHP error log, so a blocked host or missing CA is visible.
+        error_log("Address search failed: HTTP {$status} {$problem}");
         throw new Exception("Address search is unavailable");
     }
 
