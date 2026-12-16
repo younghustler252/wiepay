@@ -48,7 +48,14 @@ $saving = Product_saving($product);
         </h3>
 
         <p class="m-0 mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <span class="truncate"><?php echo htmlspecialchars($seller); ?></span>
+            <?php if (!empty($product['merchant_name'])): ?>
+                <?php // z-10 lifts this link above the card's full-cover product link so the seller is its own tap target. ?>
+                <a class="relative z-10 truncate hover:text-primary hover:underline"
+                   href="<?php echo url('/products?merchant=' . urlencode($product['merchant_name'])); ?>"
+                   aria-label="More from <?php echo htmlspecialchars($product['merchant_name']); ?>">Sold by <?php echo htmlspecialchars($product['merchant_name']); ?></a>
+            <?php else: ?>
+                <span class="truncate"><?php echo htmlspecialchars($seller); ?></span>
+            <?php endif; ?>
             <?php if ($reviews > 0): ?>
                 <span class="flex shrink-0 items-center gap-1">
                     <i class="fas fa-star text-[10px] text-warning" aria-hidden="true"></i>
@@ -63,8 +70,6 @@ $saving = Product_saving($product);
                 <span class="was text-xs"><?php echo format_money($saving['old_price']); ?></span>
             <?php endif; ?>
         </div>
-
-        <?php load_template('components/split_plan', ['total' => (float) $product['price'], 'variant' => 'compact'], ''); ?>
 
         <?php if ($cardAction === 'view'): ?>
             <a class="btn btn-ghost btn-sm btn-block relative z-10 mt-3" href="<?php echo $productUrl; ?>">View</a>

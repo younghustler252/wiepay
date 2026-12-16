@@ -13,16 +13,18 @@ if (!is_array($data)) {
 extract($data);
 fe_start($data);
 ?>
+<?php
+// Plain-language explanation shared by the guest page and the not-applied state.
+// Written for people who may not be approved: nothing here promises availability.
+$howItWorks = [
+    ['icon' => 'fa-user-check', 'title' => 'Apply, if you want to', 'text' => 'Pay later is for approved customers. Applying is optional and shopping works the same without it.'],
+    ['icon' => 'fa-cart-shopping', 'title' => 'Choose it at checkout', 'text' => 'Approved customers choose ' . implode(', ', $settings['choices']) . ' payments on orders that qualify.'],
+    ['icon' => 'fa-calendar-check', 'title' => 'Pay in smaller parts', 'text' => 'The first part is paid at checkout and the rest follow ' . (int) $settings['interval_days'] . ' days apart. You can pay early.'],
+];
+?>
 <?php if (!empty($guest)): ?>
     <?php $appConfig = load_config('app'); ?>
     <?php $platform = $appConfig['name'] ?? 'the store'; ?>
-    <?php
-    $howItWorks = [
-        ['icon' => 'fa-cart-shopping', 'title' => 'Choose at checkout', 'text' => 'Pick ' . implode(', ', $settings['choices']) . ' payments on eligible orders.'],
-        ['icon' => 'fa-calendar-check', 'title' => 'Pay the first part today', 'text' => 'The rest is collected ' . (int) $settings['interval_days'] . ' days apart.'],
-        ['icon' => 'fa-wallet', 'title' => 'Stay in control', 'text' => 'Pay any instalment early and see exactly what is left.'],
-    ];
-    ?>
 
     <?php load_template('components/page_header', [
         'title' => 'Pay later',
@@ -33,8 +35,8 @@ fe_start($data);
         <p class="mb-2 text-xs font-semibold text-secondary"><?php echo htmlspecialchars($platform); ?> &middot; Buy now, pay later</p>
         <h2 class="m-0 text-2xl font-bold sm:text-3xl">One basket. Smaller payments.</h2>
         <p class="mt-3 mb-0 max-w-lg text-sm opacity-70">
-            Choose instalments at the checkout and see every payment before you commit.
-            You need an account so we can collect each one.
+            Pay later lets approved customers split an order into smaller payments.
+            Create an account to see how it works and to apply once applications open.
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
             <a class="btn btn-accent min-h-12 px-6" href="<?php echo url('/register'); ?>">Create an account</a>
@@ -102,12 +104,30 @@ if ($nextDue !== null) {
 ?>
 
 <?php load_template('components/page_header', [
-    'title' => 'Your instalments',
-    'subtitle' => 'Pay over time, one small payment at a time',
+    'title' => 'Pay later',
+    'subtitle' => 'Your credit status and instalments',
     'back_href' => url('/account'),
     'back_label' => 'Back to account',
 ], ''); ?>
 
+<div class="mb-6">
+    <?php load_template('components/bnpl_status_card', ['centre' => $centre, 'variant' => 'full'], ''); ?>
+</div>
+
+<?php if (empty($plans)): ?>
+    <?php load_template('components/section_header', ['title' => 'How Pay later works'], ''); ?>
+    <ul class="m-0 mb-6 grid list-none gap-3 p-0 sm:grid-cols-3 sm:gap-4">
+        <?php foreach ($howItWorks as $index => $step): ?>
+            <li class="card">
+                <span class="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                    <i class="fas <?php echo $step['icon']; ?>" aria-hidden="true"></i>
+                </span>
+                <h3 class="m-0 text-base font-bold text-primary"><?php echo ($index + 1) . '. ' . htmlspecialchars($step['title']); ?></h3>
+                <p class="mt-1 mb-0 text-sm text-muted-foreground"><?php echo htmlspecialchars($step['text']); ?></p>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+<?php else: ?>
 <div class="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
     <?php load_template('balance_card', [
         'balance' => $balance,
@@ -155,15 +175,9 @@ if ($nextDue !== null) {
     </p>
 </section>
 
-<?php if (empty($plans)): ?>
-    <?php load_template('components/empty_state', [
-        'icon' => 'fa-calendar-check',
-        'title' => 'No instalment plans yet',
-        'text' => 'Pick the instalment option at the checkout to start one.',
-        'action_label' => 'Browse the shop',
-        'action_href' => url('/products'),
-    ], ''); ?>
-<?php else: ?>
+<?php endif; ?>
+
+<?php if (!empty($plans)): ?>
     <?php load_template('components/section_header', ['title' => 'Your plans'], ''); ?>
 
     <div class="space-y-4">

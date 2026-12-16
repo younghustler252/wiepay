@@ -27,8 +27,8 @@ $signedIn = User_id() > 0;
 <?php load_template('page_header', [
     'title' => 'Order details',
     'subtitle' => $order['reference'],
-    'back_href' => $signedIn ? url('/account') : url('/products'),
-    'back_label' => $signedIn ? 'Back to account' : 'Back to shop',
+    'back_href' => $signedIn ? url('/orders') : url('/products'),
+    'back_label' => $signedIn ? 'Back to orders' : 'Back to shop',
 ], ''); ?>
 
 <section class="card mb-6 flex items-start gap-4">

@@ -27,6 +27,7 @@ function HomeModule_index()
                 'page' => 1,
             ], HomeModule_featuredCount()),
             'categories' => Product_categories(),
+            'sellers' => array_slice(Product_sellingMerchants(), 0, 8),
             'flash' => take_flash(),
         ];
     }
