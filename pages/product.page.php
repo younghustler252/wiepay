@@ -18,6 +18,7 @@ fe_start($data);
 <?php
 $inStock = (int) $product['stock'] > 0;
 $seller = $product['merchant_name'] ?: $platform;
+$sellerHref = $product['merchant_name'] ? url('/products?merchant=' . urlencode($product['merchant_name'])) : '';
 ?>
 
 <nav class="mb-4 text-sm text-muted-foreground" aria-label="Breadcrumb">
@@ -71,7 +72,12 @@ $seller = $product['merchant_name'] ?: $platform;
                 <?php load_template('stars', ['average' => $summary['average'], 'reviews' => $summary['reviews']], ''); ?>
             </a>
             <span class="text-sm text-muted-foreground">
-                <i class="fas fa-store mr-1 text-xs" aria-hidden="true"></i>Sold by <?php echo htmlspecialchars($seller); ?>
+                <i class="fas fa-store mr-1 text-xs" aria-hidden="true"></i>Sold by
+                <?php if ($sellerHref !== ''): ?>
+                    <a class="font-semibold text-foreground hover:text-primary" href="<?php echo $sellerHref; ?>"><?php echo htmlspecialchars($seller); ?></a>
+                <?php else: ?>
+                    <?php echo htmlspecialchars($seller); ?>
+                <?php endif; ?>
             </span>
         </div>
 
@@ -79,9 +85,12 @@ $seller = $product['merchant_name'] ?: $platform;
             <?php load_template('components/price_tag', ['product' => $product, 'size' => 'text-3xl'], ''); ?>
         </div>
 
-        <div class="mb-5">
-            <?php load_template('components/split_plan', ['total' => (float) $product['price'], 'variant' => 'full'], ''); ?>
-        </div>
+        <?php // Informational only: no amounts and no promise of availability, because eligibility is the customer's own and is decided elsewhere. ?>
+        <p class="mb-5 flex items-start gap-2 rounded-2xl bg-primary-soft p-4 text-sm text-muted-foreground">
+            <i class="fas fa-calendar-check mt-0.5 text-primary" aria-hidden="true"></i>
+            <span>Pay later is available to approved customers on eligible orders.
+                <a class="font-semibold" href="<?php echo url('/bnpl'); ?>">How it works</a></span>
+        </p>
 
         <div class="card mb-5">
             <?php if ($inStock): ?>
@@ -142,7 +151,13 @@ $seller = $product['merchant_name'] ?: $platform;
             </div>
             <div class="flex items-center justify-between gap-3 px-4 py-3">
                 <dt class="text-muted-foreground">Sold by</dt>
-                <dd class="m-0 font-semibold text-foreground"><?php echo htmlspecialchars($seller); ?></dd>
+                <dd class="m-0 font-semibold text-foreground">
+                    <?php if ($sellerHref !== ''): ?>
+                        <a href="<?php echo $sellerHref; ?>"><?php echo htmlspecialchars($seller); ?> <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a>
+                    <?php else: ?>
+                        <?php echo htmlspecialchars($seller); ?>
+                    <?php endif; ?>
+                </dd>
             </div>
         </dl>
     </div>

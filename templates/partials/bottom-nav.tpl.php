@@ -1,10 +1,14 @@
 <?php
+// Home, Explore, Cart, Orders, Account. Pay later is deliberately not a permanent tab:
+// it is reached from the account area, a contextual invitation, or an eligible checkout.
+// $onPath() matches a route and everything nested under it, so product detail, category
+// filters, checkout, order detail and account settings all keep their parent tab lit.
 $tabs = [
     ['label' => 'Home', 'icon' => 'fa-house', 'uri' => '/', 'on' => $homeActive],
-    ['label' => 'Shop', 'icon' => 'fa-store', 'uri' => '/products', 'on' => $onPath(['/products', '/product'])],
-    ['label' => 'Pay later', 'icon' => 'fa-wallet', 'uri' => '/bnpl', 'on' => $onPath(['/bnpl'])],
+    ['label' => 'Explore', 'icon' => 'fa-compass', 'uri' => '/products', 'on' => $onPath(['/products', '/product'])],
     ['label' => 'Cart', 'icon' => 'fa-bag-shopping', 'uri' => $cart ? $cart['uri'] : '/cart', 'on' => $onPath(['/cart', '/checkout']), 'cart' => true],
-    ['label' => 'Account', 'icon' => 'fa-user', 'uri' => $loggedIn ? '/account' : '/login', 'on' => $onPath(['/account', '/wallet', '/order', '/login', '/register', '/verify'])],
+    ['label' => 'Orders', 'icon' => 'fa-receipt', 'uri' => $loggedIn ? '/orders' : '/login?next=/orders', 'on' => $onPath(['/orders', '/order'])],
+    ['label' => 'Account', 'icon' => 'fa-user', 'uri' => $loggedIn ? '/account' : '/login', 'on' => $onPath(['/account', '/wallet', '/bnpl', '/login', '/register', '/verify'])],
 ];
 ?>
 <nav class="bottom-nav" aria-label="Mobile navigation">

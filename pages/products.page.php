@@ -64,22 +64,34 @@ if ($result['min_price'] > 0 || $result['max_price'] > 0) {
 $filterCount = ($result['merchant'] !== '' ? 1 : 0)
     + (($result['min_price'] > 0 || $result['max_price'] > 0) ? 1 : 0);
 
-$title = $result['merchant'] !== '' ? $result['merchant'] : ($categoryName !== '' ? $categoryName : 'All discoveries');
+$title = $result['merchant'] !== '' ? $result['merchant'] : ($categoryName !== '' ? $categoryName : 'Explore');
 $total = (int) $result['total'];
 ?>
 
 <div class="mb-6 flex items-center justify-between gap-3">
     <div class="min-w-0">
-        <p class="mb-1 text-xs font-semibold text-secondary"><?php echo htmlspecialchars($platform); ?> marketplace</p>
+        <p class="mb-1 text-xs font-semibold text-secondary"><?php echo $result['merchant'] !== '' ? 'Seller on ' . htmlspecialchars($platform) : htmlspecialchars($platform) . ' marketplace'; ?></p>
         <h1 class="m-0 break-words text-2xl font-bold text-primary sm:text-4xl"><?php echo htmlspecialchars($title); ?></h1>
         <p class="mt-2 mb-0 text-sm text-muted-foreground">
-            <?php echo $total; ?> product<?php echo $total === 1 ? '' : 's'; ?><?php echo $result['search'] !== '' ? ' for “' . htmlspecialchars($result['search']) . '”' : ''; ?> &middot; Pay now or later
+            <?php echo $total; ?> product<?php echo $total === 1 ? '' : 's'; ?><?php echo $result['search'] !== '' ? ' for “' . htmlspecialchars($result['search']) . '”' : ''; ?>
         </p>
     </div>
     <?php if ($result['merchant'] !== ''): ?>
         <i class="fas fa-store shrink-0 text-3xl text-secondary" aria-hidden="true"></i>
     <?php endif; ?>
 </div>
+
+<form class="mb-5 flex gap-2" method="get" action="<?php echo url('/products'); ?>" role="search" aria-label="Search products">
+    <?php foreach (['category', 'merchant', 'min_price', 'max_price', 'sort'] as $keep): ?>
+        <?php if ($filters[$keep] !== '' && $filters[$keep] !== null): ?>
+            <input type="hidden" name="<?php echo $keep; ?>" value="<?php echo htmlspecialchars((string) $filters[$keep]); ?>">
+        <?php endif; ?>
+    <?php endforeach; ?>
+    <label class="sr-only" for="explore-search">Search products</label>
+    <input class="input m-0 min-w-0 flex-1" id="explore-search" type="search" name="q" enterkeyhint="search"
+           value="<?php echo htmlspecialchars($result['search']); ?>" placeholder="Search products">
+    <button class="btn shrink-0" type="submit"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only sm:not-sr-only">Search</span></button>
+</form>
 
 <nav class="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-2 no-scrollbar sm:mx-0 sm:px-0" aria-label="Product categories">
     <a class="chip min-h-11 shrink-0<?php echo $result['category_id'] == 0 ? ' active' : ''; ?>"

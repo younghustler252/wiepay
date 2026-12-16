@@ -21,6 +21,8 @@ function AccountModule_NavigationFilter(NavigationFilter $navigationFilter)
             }
 
             $navigationFilter->addLink('Account', '/account', 60, 'GET', ['group' => 'account']);
+            $navigationFilter->addLink('Orders', '/orders', 62, 'GET', ['group' => 'account']);
+            $navigationFilter->addLink('Settings', '/account/settings', 64, 'GET', ['group' => 'account']);
             $navigationFilter->addLink('Sign out', '/logout', 90, 'POST', ['group' => 'account']);
             return;
         }
@@ -291,10 +293,14 @@ function AccountModule_index()
         $userId = (int) $account['id'];
         $orders = Order_annotateOrders(Order_forUser($userId));
         $plans = Bnpl_forUser($userId);
+        $centre = BnplModule_centre($account);
 
         return [
             'account' => $account,
             'verified' => User_isVerified($account),
+            'onboarded' => AccountModule_onboardingComplete($account),
+            'centre' => $centre,
+            'inviteVisible' => BnplModule_inviteVisible($account, $centre),
             'balance' => Wallet_balance($userId),
             'orders' => $orders,
             'orderMeta' => AccountModule_orderMeta($orders),
@@ -363,10 +369,126 @@ function AccountModule_orderMeta(array $orders)
                 }
             }
 
-            $meta[$orderId] = ['count' => $count, 'images' => $pictures];
+            // "Solar lantern +2 more": enough to recognise the order without opening it.
+            $names = [];
+            foreach ($items as $item){
+                $names[] = (string) $item['name'];
+            }
+            $summary = empty($names) ? '' : $names[0] . (count($names) > 1 ? ' +' . (count($names) - 1) . ' more' : '');
+
+            $meta[$orderId] = ['count' => $count, 'images' => $pictures, 'summary' => $summary];
         }
 
         return $meta;
+    }
+
+// The lifecycle groups a customer filters their orders by. They are derived from the
+// two statuses an order already carries (payment and fulfilment); nothing is stored.
+function AccountModule_orderGroups()
+{
+        return [
+            'all' => 'All',
+            'awaiting' => 'Awaiting payment',
+            'active' => 'In progress',
+            'delivered' => 'Delivered',
+            'closed' => 'Cancelled or failed',
+        ];
+    }
+
+function AccountModule_orderGroup(array $order)
+{
+        $payment = (string) $order['status'];
+        $fulfillment = (string) ($order['fulfillment_status'] ?? 'unassigned');
+
+        if ($payment == 'pending'){
+            return 'awaiting';
+        }
+
+        if ($payment == 'failed' || $fulfillment == 'cancelled'){
+            return 'closed';
+        }
+
+        return $fulfillment == 'delivered' ? 'delivered' : 'active';
+    }
+
+// The customer's own orders, newest first, optionally narrowed to one lifecycle group.
+// Only orders whose user_id is this customer are ever read, so nobody sees another
+// person's purchases by editing the query string.
+function AccountModule_orders()
+{
+        $account = User_current();
+
+        if ($account === null){
+            set_flash('Sign in to see your orders', 'error');
+            redirect('/login?next=/orders');
+            return;
+        }
+
+        $groups = AccountModule_orderGroups();
+        $selected = (string) (get_request_param('status') ?? 'all');
+        if (!isset($groups[$selected])){
+            $selected = 'all';
+        }
+
+        $orders = Order_annotateOrders(Order_forUser((int) $account['id'], 100));
+
+        $counts = array_fill_keys(array_keys($groups), 0);
+        $shown = [];
+        foreach ($orders as $order){
+            $group = AccountModule_orderGroup($order);
+            $counts['all']++;
+            $counts[$group]++;
+            if ($selected == 'all' || $selected == $group){
+                $shown[] = $order;
+            }
+        }
+
+        return [
+            'account' => $account,
+            'orders' => $shown,
+            'orderMeta' => AccountModule_orderMeta($shown),
+            'groups' => $groups,
+            'counts' => $counts,
+            'selected' => $selected,
+            'flash' => take_flash(),
+        ];
+    }
+
+// Delivery details are complete when the customer has given a phone number and an
+// address. This is what "finished the normal onboarding" means for the Pay later
+// invitation, and it is read from the profile rather than remembered anywhere.
+function AccountModule_onboardingComplete(array $account)
+{
+        return User_isVerified($account)
+            && trim((string) $account['phone']) !== ''
+            && trim((string) $account['address']) !== '';
+    }
+
+function AccountModule_settings()
+{
+        $account = User_current();
+
+        if ($account === null){
+            set_flash('Sign in to manage your account', 'error');
+            redirect('/login?next=/account/settings');
+            return;
+        }
+
+        // A rejected save leaves the field errors and what was typed in the session for
+        // exactly one request, so the form can explain itself without a second query.
+        $errors = get_session('settings_errors') ?: [];
+        $old = get_session('settings_old') ?: [];
+        forget_session('settings_errors');
+        forget_session('settings_old');
+
+        return [
+            'account' => $account,
+            'verified' => User_isVerified($account),
+            'errors' => $errors,
+            'old' => $old,
+            'balance' => Wallet_balance((int) $account['id']),
+            'flash' => take_flash(),
+        ];
     }
 
 function AccountModule_update()
@@ -374,23 +496,49 @@ function AccountModule_update()
         $account = User_current();
 
         if ($account === null){
-            redirect('/login?next=/account');
+            redirect('/login?next=/account/settings');
+            return;
+        }
+
+        $input = [
+            'name' => (string) (get_request_param('name') ?? ''),
+            'phone' => (string) (get_request_param('phone') ?? ''),
+            'address' => (string) (get_request_param('address') ?? ''),
+        ];
+
+        // Each value is validated on its own so the form can say which field is wrong.
+        $errors = [];
+        $values = [];
+        $builders = [
+            'name' => function ($value) { return new Name($value); },
+            'phone' => function ($value) { return new Phone($value); },
+            'address' => function ($value) { return new Address($value); },
+        ];
+        foreach ($builders as $field => $build){
+            try {
+                $values[$field] = $build($input[$field]);
+            } catch (Exception $e) {
+                $errors[$field] = $e->getMessage();
+            }
+        }
+
+        if (!empty($errors)){
+            set_session('settings_errors', $errors);
+            set_session('settings_old', $input);
+            set_flash('Some details need another look', 'error');
+            redirect('/account/settings');
             return;
         }
 
         try {
-            User_updateProfile(
-                (int) $account['id'],
-                new Name((string) (get_request_param('name') ?? '')),
-                new Phone((string) (get_request_param('phone') ?? '')),
-                new Address((string) (get_request_param('address') ?? ''))
-            );
+            User_updateProfile((int) $account['id'], $values['name'], $values['phone'], $values['address']);
             set_flash('Your details are saved', 'success');
         } catch (Exception $e) {
+            set_session('settings_old', $input);
             set_flash($e->getMessage(), 'error');
         }
 
-        redirect('/account');
+        redirect('/account/settings');
     }
 
 function AccountModule_redirectWhenSignedIn()

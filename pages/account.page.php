@@ -70,52 +70,14 @@ foreach ($orders as $order) {
     }
 }
 
-$recent = array_slice($orders, 0, 5);
-$older = array_slice($orders, 5);
+$recent = array_slice($orders, 0, 3);
 
-$shortcuts = [
-    ['icon' => 'fa-bag-shopping', 'label' => 'Orders', 'href' => '#orders'],
-    ['icon' => 'fa-user', 'label' => 'Details', 'href' => '#details'],
-    ['icon' => 'fa-life-ring', 'label' => 'Support', 'href' => url('/support')],
+$links = [
+    ['icon' => 'fa-wallet', 'label' => 'Wallet', 'note' => format_money((float) $balance) . ' available', 'href' => '/wallet'],
+    ['icon' => 'fa-calendar-check', 'label' => 'Pay later', 'note' => empty($plans) ? 'Credit status and how it works' : 'Your plans and instalments', 'href' => '/bnpl'],
+    ['icon' => 'fa-gear', 'label' => 'Settings', 'note' => 'Details, address and security', 'href' => '/account/settings'],
+    ['icon' => 'fa-life-ring', 'label' => 'Help and support', 'note' => 'Questions about an order or payment', 'href' => '/support'],
 ];
-
-$renderOrder = function (array $order) use ($orderMeta) {
-    $meta = $orderMeta[(int) $order['id']] ?? ['count' => 0, 'images' => []];
-    $pillStatus = $order['status'] == 'paid' ? $order['fulfillment_status'] : $order['status'];
-    $pillLabel = $order['status'] == 'paid' ? ($order['customer_label'] ?? $order['fulfillment_label']) : $order['payment_label'];
-    $shortRef = strtoupper(substr((string) $order['reference'], -8));
-    $placed = date('j M Y', strtotime(substr($order['created_at'], 0, 10)));
-    ?>
-    <li>
-        <a class="flex items-center gap-3 p-3 transition-colors hover:bg-accent hover:no-underline sm:p-4"
-           href="<?php echo url('/order?reference=' . urlencode($order['reference'])); ?>">
-            <?php if (!empty($meta['images'])): ?>
-                <span class="flex shrink-0 -space-x-3">
-                    <?php foreach ($meta['images'] as $imageId): ?>
-                        <img class="size-12 rounded-xl bg-muted object-cover ring-2 ring-card"
-                             src="<?php echo url('/media/product-image?id=' . (int) $imageId); ?>" alt="" loading="lazy">
-                    <?php endforeach; ?>
-                </span>
-            <?php else: ?>
-                <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                    <i class="fas fa-receipt" aria-hidden="true"></i>
-                </span>
-            <?php endif; ?>
-            <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-bold text-foreground">Order <span class="font-mono"><?php echo htmlspecialchars($shortRef); ?></span></span>
-                <span class="block truncate text-xs text-muted-foreground">
-                    <?php echo htmlspecialchars($placed); ?><?php echo $meta['count'] > 0 ? ' &middot; ' . (int) $meta['count'] . ' item' . ((int) $meta['count'] === 1 ? '' : 's') : ''; ?>
-                </span>
-                <span class="pill mt-1.5 <?php echo htmlspecialchars($pillStatus); ?>"><?php echo htmlspecialchars($pillLabel); ?></span>
-            </span>
-            <span class="flex shrink-0 flex-col items-end gap-1">
-                <span class="price text-sm"><?php echo format_money((float) $order['total']); ?></span>
-                <i class="fas fa-chevron-right text-xs text-muted-foreground" aria-hidden="true"></i>
-            </span>
-        </a>
-    </li>
-    <?php
-};
 ?>
 
 <header class="mb-5 flex items-center gap-3 sm:mb-6">
@@ -145,9 +107,9 @@ $renderOrder = function (array $order) use ($orderMeta) {
     </a>
 <?php endif; ?>
 
-<?php if ($verified && (trim((string) $account['phone']) === '' || trim((string) $account['address']) === '')): ?>
+<?php if ($verified && !$onboarded): ?>
     <a class="mb-5 flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm shadow-sm hover:no-underline"
-       href="#details">
+       href="<?php echo url('/account/settings'); ?>">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <i class="fas fa-location-dot" aria-hidden="true"></i>
         </span>
@@ -159,114 +121,9 @@ $renderOrder = function (array $order) use ($orderMeta) {
     </a>
 <?php endif; ?>
 
-<div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-6">
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
 
-    <?php load_template('components/balance_card', [
-        'label' => 'Wallet balance',
-        'balance' => (float) $balance,
-        'actions' => [
-            ['label' => 'Add money', 'href' => url('/wallet#add-money'), 'icon' => 'fa-plus', 'kind' => 'accent'],
-            ['label' => 'Wallet', 'href' => url('/wallet'), 'kind' => 'ghost'],
-        ],
-    ], ''); ?>
-
-    <section class="card flex flex-col p-4 sm:p-5" aria-label="Pay later">
-        <div class="mb-3 flex items-center justify-between gap-3">
-            <h2 class="m-0 flex items-center gap-2.5 text-base font-bold text-primary">
-                <span class="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                    <i class="fas fa-calendar-check text-sm" aria-hidden="true"></i>
-                </span>
-                Pay later
-            </h2>
-            <a class="action-link shrink-0" href="<?php echo url('/bnpl'); ?>">
-                <?php echo empty($plans) ? 'How it works' : 'All plans'; ?> <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i>
-            </a>
-        </div>
-
-        <?php if (empty($livePlans)): ?>
-            <?php if (empty($plans)): ?>
-                <p class="m-0 text-base font-bold text-foreground">Split an order into smaller payments</p>
-                <p class="mt-1 mb-4 text-sm text-muted-foreground">Pick instalments at checkout and see every payment before you commit.</p>
-                <a class="btn btn-sm btn-block mt-auto sm:w-auto sm:self-start" href="<?php echo url('/products'); ?>">Shop eligible products</a>
-            <?php else: ?>
-                <p class="m-0 flex items-center gap-2 text-base font-bold text-foreground">
-                    <span class="pill paid">Settled</span> You are all paid up
-                </p>
-                <p class="mt-1 mb-0 text-sm text-muted-foreground">Nothing is due. Your instalment history is on the plans page.</p>
-            <?php endif; ?>
-        <?php else: ?>
-            <div class="flex items-end justify-between gap-3">
-                <div class="min-w-0">
-                    <p class="m-0 text-xs font-semibold text-muted-foreground">Next payment</p>
-                    <p class="amount mt-1 mb-0 text-2xl font-extrabold tracking-tight text-primary">
-                        <?php echo $nextDue === null ? 'None due' : format_money((float) $nextDue['amount']); ?>
-                    </p>
-                </div>
-                <?php if ($nextDue !== null): ?>
-                    <div class="text-right">
-                        <span class="pill <?php echo htmlspecialchars($dueState); ?>"><?php echo htmlspecialchars($dueText); ?></span>
-                        <p class="m-0 mt-1 text-xs text-muted-foreground"><?php echo htmlspecialchars($dueDate); ?></p>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <div class="mt-4 flex items-center justify-between gap-3 text-sm">
-                <span class="text-muted-foreground"><?php echo $slicesPaid; ?> of <?php echo $slices; ?> payments made</span>
-                <span class="text-muted-foreground">Left to pay <span class="price ml-1 text-sm"><?php echo format_money($outstanding); ?></span></span>
-            </div>
-            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar"
-                 aria-valuenow="<?php echo $percentPaid; ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Share of payments made">
-                <div class="h-full rounded-full bg-secondary" style="width:<?php echo $percentPaid; ?>%"></div>
-            </div>
-
-            <ul class="m-0 mt-4 list-none divide-y border-t p-0">
-                <?php foreach (array_slice($livePlans, 0, 2) as $plan): ?>
-                    <?php
-                    $planPaid = 0;
-                    foreach ($plan['installments'] as $installment) {
-                        if ($installment['status'] == 'paid') {
-                            $planPaid++;
-                        }
-                    }
-                    $planLabel = $plan['order'] !== null ? $plan['order']['reference'] : $plan['reference'];
-                    ?>
-                    <li class="flex items-center gap-3 py-2.5">
-                        <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-semibold text-foreground"><?php echo htmlspecialchars($planLabel); ?></span>
-                            <span class="mt-1.5 flex gap-1" aria-hidden="true">
-                                <?php foreach ($plan['installments'] as $installment): ?>
-                                    <span class="h-1 flex-1 rounded-full <?php echo $installment['status'] == 'paid' ? 'bg-secondary' : 'bg-muted'; ?>"></span>
-                                <?php endforeach; ?>
-                            </span>
-                        </span>
-                        <span class="shrink-0 text-right">
-                            <span class="price block text-sm"><?php echo format_money((float) $plan['outstanding']); ?></span>
-                            <span class="block text-xs text-muted-foreground"><?php echo $planPaid; ?>/<?php echo (int) $plan['intervals']; ?> paid</span>
-                        </span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-
-            <a class="btn btn-sm btn-block mt-auto" href="<?php echo url('/bnpl'); ?>">Pay now</a>
-        <?php endif; ?>
-    </section>
-</div>
-
-<nav class="mb-8 grid grid-cols-3 gap-2 lg:hidden" aria-label="Account shortcuts">
-    <?php foreach ($shortcuts as $shortcut): ?>
-        <a class="flex flex-col items-center gap-2 rounded-2xl border bg-surface px-1 py-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent hover:no-underline"
-           href="<?php echo htmlspecialchars($shortcut['href']); ?>">
-            <span class="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                <i class="fas <?php echo htmlspecialchars($shortcut['icon']); ?>" aria-hidden="true"></i>
-            </span>
-            <?php echo htmlspecialchars($shortcut['label']); ?>
-        </a>
-    <?php endforeach; ?>
-</nav>
-
-<div class="grid grid-cols-1 gap-8 lg:mt-6 lg:grid-cols-3 lg:gap-8">
-
-    <section class="min-w-0 scroll-mt-24 lg:col-span-2" id="orders">
+    <section class="min-w-0 lg:col-span-2" id="orders" aria-label="Recent orders">
         <?php load_template('components/section_header', [
             'title' => 'Recent orders',
             'subtitle' => empty($orders) ? '' : count($orders) . ' order' . (count($orders) === 1 ? '' : 's')
@@ -279,64 +136,84 @@ $renderOrder = function (array $order) use ($orderMeta) {
                 'icon' => 'fa-box-open',
                 'title' => 'No orders yet',
                 'text' => 'When you place an order, you can follow it from here.',
-                'action_label' => 'Start shopping',
+                'action_label' => 'Explore products',
                 'action_href' => url('/products'),
             ], ''); ?>
         <?php else: ?>
             <div class="card-flush">
                 <ul class="m-0 list-none divide-y p-0">
                     <?php foreach ($recent as $order): ?>
-                        <?php $renderOrder($order); ?>
+                        <?php load_template('components/order_row', ['order' => $order, 'meta' => $orderMeta[(int) $order['id']] ?? null], ''); ?>
                     <?php endforeach; ?>
                 </ul>
-
-                <?php if (!empty($older)): ?>
-                    <details class="group border-t">
-                        <summary class="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 p-3 text-sm font-bold text-primary [&::-webkit-details-marker]:hidden">
-                            Show <?php echo count($older); ?> more order<?php echo count($older) === 1 ? '' : 's'; ?>
-                            <i class="fas fa-chevron-down text-xs transition-transform group-open:rotate-180" aria-hidden="true"></i>
-                        </summary>
-                        <ul class="m-0 list-none divide-y border-t p-0">
-                            <?php foreach ($older as $order): ?>
-                                <?php $renderOrder($order); ?>
-                            <?php endforeach; ?>
-                        </ul>
-                    </details>
-                <?php endif; ?>
+                <a class="flex min-h-12 items-center justify-center gap-2 border-t p-3 text-sm font-bold text-primary hover:bg-accent hover:no-underline"
+                   href="<?php echo url('/orders'); ?>">
+                    View all orders <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i>
+                </a>
             </div>
         <?php endif; ?>
     </section>
 
-    <section class="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start" id="details">
-        <form class="card" method="POST" action="<?php echo url('/account/update'); ?>">
-            <?php csrf_field(); ?>
+    <div class="min-w-0 space-y-6">
 
-            <?php load_template('components/card_title', [
-                'icon' => 'fa-user',
-                'title' => 'Your details',
-                'subtitle' => 'Used to speed up checkout',
-            ], ''); ?>
+        <?php if (!empty($livePlans)): ?>
+            <section class="card flex flex-col p-4 sm:p-5" aria-label="Pay later">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <h2 class="m-0 flex items-center gap-2.5 text-base font-bold text-primary">
+                        <span class="flex size-9 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                            <i class="fas fa-calendar-check text-sm" aria-hidden="true"></i>
+                        </span>
+                        Pay later
+                    </h2>
+                    <a class="action-link shrink-0" href="<?php echo url('/bnpl'); ?>">All plans <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i></a>
+                </div>
+                <div class="flex items-end justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="m-0 text-xs font-semibold text-muted-foreground">Next payment</p>
+                        <p class="amount mt-1 mb-0 text-2xl font-extrabold tracking-tight text-primary">
+                            <?php echo $nextDue === null ? 'None due' : format_money((float) $nextDue['amount']); ?>
+                        </p>
+                    </div>
+                    <?php if ($nextDue !== null): ?>
+                        <div class="text-right">
+                            <span class="pill <?php echo htmlspecialchars($dueState); ?>"><?php echo htmlspecialchars($dueText); ?></span>
+                            <p class="m-0 mt-1 text-xs text-muted-foreground"><?php echo htmlspecialchars($dueDate); ?></p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-3 text-sm">
+                    <span class="text-muted-foreground"><?php echo $slicesPaid; ?> of <?php echo $slices; ?> payments made</span>
+                    <span class="text-muted-foreground">Left to pay <span class="price ml-1 text-sm"><?php echo format_money($outstanding); ?></span></span>
+                </div>
+                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar"
+                     aria-valuenow="<?php echo $percentPaid; ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Share of payments made">
+                    <div class="h-full rounded-full bg-secondary" style="width:<?php echo $percentPaid; ?>%"></div>
+                </div>
+                <a class="btn btn-sm btn-block mt-4" href="<?php echo url('/bnpl'); ?>">Pay now</a>
+            </section>
+        <?php elseif ($inviteVisible): ?>
+            <?php load_template('components/bnpl_status_card', ['centre' => $centre, 'variant' => 'invite', 'next' => '/account'], ''); ?>
+        <?php endif; ?>
 
-            <div class="field">
-                <label class="label" for="name">Full name</label>
-                <input class="input" id="name" type="text" name="name" required autocomplete="name"
-                       value="<?php echo htmlspecialchars($account['name']); ?>">
-            </div>
-
-            <div class="field">
-                <label class="label" for="phone">Phone</label>
-                <input class="input" id="phone" type="tel" name="phone" inputmode="tel" autocomplete="tel"
-                       value="<?php echo htmlspecialchars($account['phone']); ?>">
-            </div>
-
-            <div class="field">
-                <label class="label" for="address">Delivery address</label>
-                <textarea class="input" id="address" name="address" rows="3" autocomplete="street-address"><?php echo htmlspecialchars($account['address']); ?></textarea>
-            </div>
-
-            <button class="btn btn-block" type="submit">Save details</button>
-        </form>
-    </section>
+        <section class="card card-flush" aria-label="Payments, settings and help">
+            <ul class="m-0 list-none divide-y p-0">
+                <?php foreach ($links as $link): ?>
+                    <li>
+                        <a class="flex min-h-14 items-center gap-3 p-4 hover:bg-accent hover:no-underline" href="<?php echo url($link['href']); ?>">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                                <i class="fas <?php echo $link['icon']; ?>" aria-hidden="true"></i>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-bold text-foreground"><?php echo htmlspecialchars($link['label']); ?></span>
+                                <span class="block truncate text-xs text-muted-foreground"><?php echo htmlspecialchars($link['note']); ?></span>
+                            </span>
+                            <i class="fas fa-chevron-right text-xs text-muted-foreground" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    </div>
 </div>
 
 <?php

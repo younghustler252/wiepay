@@ -15,23 +15,10 @@ fe_start($data);
 ?>
 <?php $appConfig = load_config('app'); ?>
 <?php $platform = $appConfig['name'] ?? 'the store'; ?>
-<?php
-$sellers = [];
-foreach ($result['products'] as $product) {
-    $sellers[$product['merchant_name'] ?: $platform] = $product['merchant_name'] ? 'Marketplace seller' : 'Platform store';
-}
-?>
 
-<section class="mb-5 flex items-center justify-between gap-3 sm:mb-6">
-    <div class="min-w-0">
-        <p class="mb-1 text-xs font-semibold text-secondary">Independent sellers. Together on <?php echo htmlspecialchars($platform); ?>.</p>
-        <h1 class="m-0 text-4xl font-bold text-primary sm:text-6xl"><?php echo htmlspecialchars($platform); ?> Marketplace</h1>
-        <p class="mt-3 mb-0 text-sm text-muted-foreground sm:text-base">Your next discovery. Your choice of payments.</p>
-    </div>
-    <a class="flex size-11 shrink-0 items-center justify-center rounded-full border bg-surface text-primary transition-colors hover:bg-accent hover:no-underline"
-       href="<?php echo url('/products'); ?>" aria-label="Browse marketplace">
-        <i class="fas fa-arrow-right" aria-hidden="true"></i>
-    </a>
+<section class="mb-4 sm:mb-6">
+    <h1 class="m-0 text-2xl font-extrabold tracking-tight text-primary sm:text-4xl"><?php echo htmlspecialchars($platform); ?> Marketplace</h1>
+    <p class="mt-1 mb-0 text-sm text-muted-foreground sm:text-base">Discover products from independent sellers, all in one place.</p>
 </section>
 
 <?php if (!empty($slides)): ?>
@@ -85,7 +72,7 @@ foreach ($result['products'] as $product) {
         <i class="fas fa-store shrink-0 text-base text-secondary" aria-hidden="true"></i><span>Independent sellers</span>
     </li>
     <li class="flex min-w-0 flex-col items-center gap-2 px-2 py-4 text-center text-[11px] font-semibold text-foreground sm:flex-row sm:justify-center sm:gap-3 sm:text-sm">
-        <i class="fas fa-wallet shrink-0 text-base text-secondary" aria-hidden="true"></i><span>Pay now or later</span>
+        <i class="fas fa-credit-card shrink-0 text-base text-secondary" aria-hidden="true"></i><span>Card or wallet</span>
     </li>
     <li class="flex min-w-0 flex-col items-center gap-2 px-2 py-4 text-center text-[11px] font-semibold text-foreground sm:flex-row sm:justify-center sm:gap-3 sm:text-sm">
         <i class="fas fa-shield-halved shrink-0 text-base text-secondary" aria-hidden="true"></i><span>One <?php echo htmlspecialchars($platform); ?> checkout</span>
@@ -117,8 +104,8 @@ foreach ($result['products'] as $product) {
 
 <section class="mb-10 sm:mb-14">
     <?php load_template('components/section_header', [
-        'title' => 'Discover something good',
-        'subtitle' => 'Across our sellers. All in one place.',
+        'title' => 'Featured products',
+        'subtitle' => 'Fresh from our sellers',
         'link_label' => 'View all',
         'link_href' => url('/products'),
     ], ''); ?>
@@ -143,50 +130,56 @@ foreach ($result['products'] as $product) {
     <?php endif; ?>
 </section>
 
+<?php if (!empty($sellers)): ?>
+    <section class="mb-10 sm:mb-14" aria-label="Featured sellers">
+        <?php load_template('components/section_header', [
+            'title' => 'Shop by seller',
+            'subtitle' => 'Independent sellers with products on the shelf',
+        ], ''); ?>
+
+        <ul class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-4">
+            <?php foreach ($sellers as $seller): ?>
+                <li class="min-w-0">
+                    <a class="card flex h-full min-w-0 items-center gap-3 p-4 hover:no-underline"
+                       href="<?php echo url('/products?merchant=' . urlencode($seller['business_name'])); ?>">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-extrabold text-primary" aria-hidden="true">
+                            <?php echo htmlspecialchars(strtoupper(substr($seller['business_name'], 0, 1))); ?>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block break-words text-sm font-semibold leading-tight text-foreground"><?php echo htmlspecialchars($seller['business_name']); ?></span>
+                            <span class="mt-0.5 block text-xs text-muted-foreground"><?php echo (int) $seller['product_count']; ?> product<?php echo (int) $seller['product_count'] === 1 ? '' : 's'; ?></span>
+                        </span>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+<?php endif; ?>
+
+<?php // Informational only: no eligibility, limit or availability is promised on the home page. ?>
 <section class="brand-band mb-10 grid items-center gap-6 rounded-3xl p-6 sm:mb-14 sm:p-10 md:grid-cols-[1fr_auto]">
     <div>
-        <p class="mb-2 text-xs font-semibold text-secondary"><?php echo htmlspecialchars($platform); ?> &middot; Buy now, pay later</p>
-        <h2 class="m-0 text-2xl font-bold sm:text-3xl">One basket. Smaller payments.</h2>
+        <p class="mb-2 text-xs font-semibold text-secondary">Pay later</p>
+        <h2 class="m-0 text-2xl font-bold sm:text-3xl">Pay later, when you qualify.</h2>
         <p class="mt-3 mb-0 max-w-lg text-sm opacity-70">
-            Discover products from different sellers and split eligible purchases. See your total and payment plan before you commit.
+            Approved customers can split eligible orders into smaller payments. Applying is optional,
+            and you can always pay by card or from your wallet.
         </p>
     </div>
     <a class="btn min-h-12 bg-secondary px-6 text-secondary-foreground hover:bg-secondary/90" href="<?php echo url('/bnpl'); ?>">
-        Explore payment plans <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+        How Pay later works <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
     </a>
 </section>
 
-<?php if (!empty($sellers)): ?>
-    <section>
-        <div class="mb-5 flex items-center justify-between gap-3">
-            <h2 class="m-0 text-xl font-bold text-primary sm:text-2xl">Meet the sellers</h2>
-            <i class="fas fa-store text-secondary" aria-hidden="true"></i>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <?php foreach ($sellers as $name => $kind): ?>
-                <a class="card flex min-w-0 items-center justify-between gap-2 p-4 hover:no-underline sm:p-4"
-                   href="<?php echo $kind === 'Platform store' ? url('/products') : url('/products?merchant=' . urlencode($name)); ?>">
-                    <span class="min-w-0">
-                        <span class="block break-words text-sm font-semibold text-foreground"><?php echo htmlspecialchars($name); ?></span>
-                        <span class="mt-1 block text-[10px] text-muted-foreground"><?php echo htmlspecialchars($kind); ?></span>
-                    </span>
-                    <i class="fas fa-arrow-right shrink-0 text-sm text-secondary" aria-hidden="true"></i>
-                </a>
-            <?php endforeach; ?>
-        </div>
-
-        <div class="mt-8 grid items-center gap-3 border-t pt-6 sm:grid-cols-[1fr_auto]">
-            <div>
-                <h3 class="m-0 font-bold text-primary">Your business, on <?php echo htmlspecialchars($platform); ?>.</h3>
-                <p class="mt-1 mb-0 text-sm text-muted-foreground">Bring your products to our marketplace.</p>
-            </div>
-            <a class="btn btn-ghost min-h-11" href="<?php echo url('/sell'); ?>">
-                Sell on <?php echo htmlspecialchars($platform); ?> <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
-            </a>
-        </div>
-    </section>
-<?php endif; ?>
+<section class="grid items-center gap-3 border-t pt-6 sm:grid-cols-[1fr_auto]">
+    <div>
+        <h2 class="m-0 text-base font-bold text-primary">Your business, on <?php echo htmlspecialchars($platform); ?>.</h2>
+        <p class="mt-1 mb-0 text-sm text-muted-foreground">Bring your products to our marketplace.</p>
+    </div>
+    <a class="btn btn-ghost min-h-11" href="<?php echo url('/sell'); ?>">
+        Sell on <?php echo htmlspecialchars($platform); ?> <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+    </a>
+</section>
 
 <?php if (count($slides) > 1): ?>
     <script>

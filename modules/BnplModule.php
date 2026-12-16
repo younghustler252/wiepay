@@ -92,13 +92,13 @@ function BnplModule_OrderPanelFilter(OrderPanelFilter $orderPanelFilter)
 
 function BnplModule_NavigationFilter(NavigationFilter $navigationFilter)
 {
-        $navigationFilter->addLink('Pay later', '/bnpl', 20, 'GET', ['group' => 'primary']);
-
+        // Pay later is not a permanent primary destination any more: a customer reaches
+        // it from the account/credit area, the contextual invitation, or an eligible checkout.
         if (!User_isLoggedIn()){
             return;
         }
 
-        $navigationFilter->addLink('Instalments', '/bnpl', 75, 'GET', ['group' => 'account']);
+        $navigationFilter->addLink('Pay later', '/bnpl', 75, 'GET', ['group' => 'account']);
     }
 
 // The scheduled side of the feature. Core does the collecting; this only says// how often it should happen.
@@ -117,6 +117,58 @@ function BnplModule_CronFilter(CronFilter $cronFilter)
 function BnplModule_collectDue()
 {
         return Bnpl_collectDue();
+    }
+
+// ---------------------------------------------------------------------------------
+// Customer credit centre: the contract the UI reads.
+//
+// The customer-facing Pay later screens render ONE view-model and never decide
+// eligibility themselves. Every key below is owned by the backend; the UI only
+// displays it. See docs/bnpl-credit-centre-contract.md for the full field list.
+//
+//   state              not_applied | draft | submitted | under_review | needs_info
+//                      | approved | active | declined | suspended
+//   applications_open  whether the Apply action may be offered at all
+//   limit / available  money amounts, only meaningful from `approved` onward
+//   next_due           ['amount' => float, 'due_on' => 'Y-m-d'] or null
+//   reason             a customer-safe sentence for declined / needs_info / suspended
+//
+// No application or facility data exists in this codebase yet, so the only state this
+// can truthfully report is `not_applied`, with applications closed. It never invents
+// a limit or an approval. When the backend lands, this one function is the seam.
+// ---------------------------------------------------------------------------------
+function BnplModule_centre(array $account)
+{
+        return [
+            'state' => 'not_applied',
+            'applications_open' => false,
+            'limit' => null,
+            'available' => null,
+            'next_due' => null,
+            'reason' => null,
+        ];
+    }
+
+// The optional invitation appears only for a customer who has finished normal
+// onboarding, has not applied, and has not chosen "Not now" in this sign-in session.
+// A permanent dismissal needs a stored preference, which does not exist yet, so
+// "Not now" is honestly scoped to the current session.
+function BnplModule_inviteVisible(array $account, array $centre)
+{
+        return ($centre['state'] ?? '') === 'not_applied'
+            && AccountModule_onboardingComplete($account)
+            && !get_session('bnpl_invite_dismissed');
+    }
+
+function BnplModule_dismissInvite()
+{
+        if (User_current() === null){
+            redirect('/login');
+            return;
+        }
+
+        set_session('bnpl_invite_dismissed', true);
+        redirect(local_path((string) (get_request_param('next') ?? ''), '/account'));
     }
 
 function BnplModule_index()
@@ -138,6 +190,7 @@ function BnplModule_index()
             'plans' => Bnpl_forUser((int) $account['id']),
             'balance' => Wallet_balance((int) $account['id']),
             'card' => $card === null ? '' : PaymentAuthorization_label($card),
+            'centre' => BnplModule_centre($account),
             'settings' => Bnpl_settings(),
             'flash' => take_flash(),
         ];
