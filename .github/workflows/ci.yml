@@ -1,0 +1,31 @@
+name: PHP tests
+
+on:
+  pull_request:
+    branches:
+      - phone-login
+  push:
+    branches:
+      - phone-login
+
+permissions:
+  contents: read
+
+jobs:
+  customer-ux-tests:
+    name: Customer UX and BNPL regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, pdo_sqlite
+          coverage: none
+
+      - name: Run customer UX and BNPL regression suite
+        run: php tests/run.php
