@@ -114,7 +114,7 @@ if ($nextDue !== null) {
     <?php load_template('components/bnpl_status_card', ['centre' => $centre, 'variant' => 'full'], ''); ?>
 </div>
 
-<?php if (empty($plans)): ?>
+<?php if (empty($plans) && !in_array($centre['state'], ['approved', 'active'], true)): ?>
     <?php load_template('components/section_header', ['title' => 'How Pay later works'], ''); ?>
     <ul class="m-0 mb-6 grid list-none gap-3 p-0 sm:grid-cols-3 sm:gap-4">
         <?php foreach ($howItWorks as $index => $step): ?>
