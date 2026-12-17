@@ -382,9 +382,9 @@ function install_paylater_demo()
 
     $now = date('Y-m-d H:i:s');
     db_query(
-        "INSERT INTO paylater_profiles (user_id, employer, pay_day, declared_salary, verified_salary, status, reviewed_at, created_at)"
-        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [(int) $ada['id'], 'Demo Employer Ltd', 25, 200000, 200000, 'approved', $now, $now]
+        "INSERT INTO paylater_profiles (user_id, employer, pay_day, declared_salary, verified_salary, status, reviewed_at, agreement_version, agreement_accepted_at, created_at)"
+        . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [(int) $ada['id'], 'Demo Employer Ltd', 25, 200000, 200000, 'approved', $now, PayLater_agreementVersion(), $now, $now]
     );
 }
 

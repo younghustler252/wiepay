@@ -168,7 +168,7 @@ function PayLater_apply(int $userId, EmployerName $employer, PayDay $payDay, Mon
             $id = (int) $existing['id'];
             db_query(
                 "UPDATE paylater_profiles SET employer = ?, pay_day = ?, declared_salary = ?, verified_salary = NULL,"
-                    . " status = ?, review_note = '', reviewed_by = NULL, reviewed_at = NULL, created_at = ? WHERE id = ?",
+                    . " status = ?, review_note = '', reviewed_by = NULL, reviewed_at = NULL, agreement_version = NULL, agreement_accepted_at = NULL, created_at = ? WHERE id = ?",
                 [$employer->value(), $payDay->value(), $salary->value(), 'pending', $now, $id]
             );
             db_query("DELETE FROM paylater_documents WHERE profile_id = ?", [$id]);
@@ -213,7 +213,7 @@ function PayLater_approve(int $id, int $adminId, MonthlySalary $salary, string $
     }
 
     db_query(
-        "UPDATE paylater_profiles SET status = ?, verified_salary = ?, review_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
+        "UPDATE paylater_profiles SET status = ?, verified_salary = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?, agreement_version = NULL, agreement_accepted_at = NULL WHERE id = ?",
         ['approved', $salary->value(), substr(trim($note), 0, 255), $adminId, date('Y-m-d H:i:s'), $id]
     );
 
@@ -320,7 +320,7 @@ function PayLater_standing(int $userId)
     $monthly = max(0.0, (float) $profile['verified_salary'] * $band['percent'] / 100 * $share - $committed);
     $available = max(0.0, min($monthly * $band['months'], $band['ceiling'] * $share - $owed));
 
-    return [
+    $standing = [
         'state' => 'ok',
         'reason' => '',
         'profile' => $profile,
@@ -329,6 +329,52 @@ function PayLater_standing(int $userId)
         'available' => round($available, 2),
         'starter' => $share < 1,
     ];
+
+    // Approval alone does not switch Pay later on. The customer has to accept the
+    // current agreement first. The figures stay in the result so the agreement can
+    // show what is being accepted, but the state is not 'ok', so every place that
+    // refuses on state (checkout, starting a plan) refuses here too.
+    if (!PayLater_accepted($profile)) {
+        $standing['state'] = 'agreement';
+        $standing['reason'] = 'Accept your Pay later agreement to start using it';
+    }
+
+    return $standing;
+}
+
+// Bump this whenever the agreement wording changes: everyone has to accept again.
+function PayLater_agreementVersion()
+{
+    return '2026-12';
+}
+
+function PayLater_accepted($profile)
+{
+    return is_array($profile)
+        && !empty($profile['agreement_accepted_at'])
+        && (string) $profile['agreement_version'] === PayLater_agreementVersion();
+}
+
+// The customer accepts the agreement for an approved, in-date application. That
+// acceptance is what activates the facility.
+function PayLater_accept(int $userId)
+{
+    $profile = PayLater_findByUser($userId);
+
+    if ($profile === null || $profile['status'] != 'approved' || PayLater_expired($profile) || PayLater_band((float) $profile['verified_salary']) === null) {
+        throw new Exception("There is no approved Pay later application to accept");
+    }
+
+    if (PayLater_accepted($profile)) {
+        return $profile;
+    }
+
+    db_query(
+        "UPDATE paylater_profiles SET agreement_version = ?, agreement_accepted_at = ? WHERE id = ?",
+        [PayLater_agreementVersion(), date('Y-m-d H:i:s'), (int) $profile['id']]
+    );
+
+    return PayLater_findByUser($userId);
 }
 
 // Why this total cannot be split this many ways, or '' if it can.

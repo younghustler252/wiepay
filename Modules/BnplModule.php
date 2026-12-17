@@ -92,13 +92,13 @@ function BnplModule_OrderPanelFilter(OrderPanelFilter $orderPanelFilter)
 
 function BnplModule_NavigationFilter(NavigationFilter $navigationFilter)
 {
-        $navigationFilter->addLink('Pay later', '/bnpl', 20, 'GET', ['group' => 'primary']);
-
+        // Pay later is not a permanent primary destination any more: a customer reaches
+        // it from the account/credit area, the contextual invitation, or an eligible checkout.
         if (!User_isLoggedIn()){
             return;
         }
 
-        $navigationFilter->addLink('Instalments', '/bnpl', 75, 'GET', ['group' => 'account']);
+        $navigationFilter->addLink('Pay later', '/bnpl', 75, 'GET', ['group' => 'account']);
     }
 
 // The scheduled side of the feature. Core does the collecting; this only says// how often it should happen.
@@ -117,6 +117,131 @@ function BnplModule_CronFilter(CronFilter $cronFilter)
 function BnplModule_collectDue()
 {
         return Bnpl_collectDue();
+    }
+
+// ---------------------------------------------------------------------------------
+// Customer credit centre: the one view-model the Pay later screens read.
+//
+// Nothing here decides eligibility. It restates what the salary Pay later backend
+// already knows (PayLater_standing(): the application, the reviewer's decision, the
+// verified salary band and any overdue instalment) in the words the screens need.
+// See docs/bnpl-credit-centre-contract.md for the field list.
+//
+//   state       not_applied | under_review | agreement | approved | active
+//               | declined | expired | ineligible | overdue
+//   can_apply   the existing /bnpl/apply workflow will accept an application now
+//   needs_verify  the phone is not verified yet, which the workflow requires first
+//   available   most the customer may owe on a new plan today (approved / active)
+//   monthly     most a new plan may cost each month
+//   months      longest plan, in payments
+//   starter     true while the limit is still the smaller first-plan limit
+//   next_due    ['amount' => float, 'due_on' => 'Y-m-d'] or null
+//   reason      a customer-safe sentence for declined / expired / ineligible / overdue
+// ---------------------------------------------------------------------------------
+function BnplModule_centre(array $account)
+{
+        $userId = (int) $account['id'];
+        $standing = PayLater_standing($userId);
+        $profile = $standing['profile'];
+        $isSeller = User_isSeller($userId);
+
+        $centre = [
+            'state' => 'not_applied',
+            'can_apply' => !$isSeller && PayLater_canApply($profile),
+            'needs_verify' => !User_isVerified($account),
+            'available' => null,
+            'monthly' => null,
+            'months' => null,
+            'starter' => false,
+            'next_due' => null,
+            'reason' => $isSeller ? 'Pay later is for customer accounts.' : null,
+        ];
+
+        switch ($standing['state']){
+            case 'pending':
+                $centre['state'] = 'under_review';
+                break;
+            case 'rejected':
+                $centre['state'] = 'declined';
+                $centre['reason'] = trim((string) $profile['review_note']) === '' ? null : trim((string) $profile['review_note']);
+                break;
+            case 'expired':
+                $centre['state'] = 'expired';
+                $centre['reason'] = $standing['reason'];
+                break;
+            case 'low':
+                $centre['state'] = 'ineligible';
+                $centre['reason'] = $standing['reason'];
+                break;
+            case 'overdue':
+                $centre['state'] = 'overdue';
+                $centre['reason'] = $standing['reason'];
+                break;
+            case 'agreement':
+                $centre['state'] = 'agreement';
+                $centre['available'] = (float) $standing['available'];
+                $centre['monthly'] = (float) $standing['monthly'];
+                $centre['months'] = (int) $standing['months'];
+                break;
+            case 'ok':
+                $centre['state'] = 'approved';
+                $centre['available'] = (float) $standing['available'];
+                $centre['monthly'] = (float) $standing['monthly'];
+                $centre['months'] = (int) $standing['months'];
+                $centre['starter'] = (bool) $standing['starter'];
+                break;
+        }
+
+        // Plans with money still owed. They show on every state that can have one.
+        $next = null;
+        $live = false;
+        foreach (Bnpl_forUser($userId) as $plan){
+            if (!in_array($plan['status'], ['pending', 'active', 'defaulted'], true)){
+                continue;
+            }
+            foreach ($plan['installments'] as $installment){
+                if ($installment['status'] == 'paid'){
+                    continue;
+                }
+                $live = $live || $plan['status'] == 'active';
+                if ($plan['status'] != 'defaulted' && ($next === null || $installment['due_at'] < $next['due_at'])){
+                    $next = ['amount' => (float) $installment['amount'], 'due_at' => $installment['due_at']];
+                }
+            }
+        }
+
+        if ($next !== null){
+            $centre['next_due'] = ['amount' => $next['amount'], 'due_on' => substr($next['due_at'], 0, 10)];
+        }
+
+        if ($centre['state'] == 'approved' && $live){
+            $centre['state'] = 'active';
+        }
+
+        return $centre;
+    }
+
+// The optional invitation appears only for a customer who has finished normal
+// onboarding, has not applied, and has not chosen "Not now" in this sign-in session.
+// A permanent dismissal needs a stored preference, which does not exist yet, so
+// "Not now" is honestly scoped to the current session.
+function BnplModule_inviteVisible(array $account, array $centre)
+{
+        return ($centre['state'] ?? '') === 'not_applied'
+            && !empty($centre['can_apply'])
+            && AccountModule_onboardingComplete($account)
+            && !get_session('bnpl_invite_dismissed');
+    }
+
+function BnplModule_dismissInvite()
+{
+        if (User_current() === null){
+            redirect('/login');
+            return;
+        }
+
+        set_session('bnpl_invite_dismissed', true);
+        redirect(local_path((string) (get_request_param('next') ?? ''), '/account'));
     }
 
 function BnplModule_index()
@@ -138,6 +263,7 @@ function BnplModule_index()
             'plans' => Bnpl_forUser((int) $account['id']),
             'balance' => Wallet_balance((int) $account['id']),
             'card' => $card === null ? '' : PaymentAuthorization_label($card),
+            'centre' => BnplModule_centre($account),
             'settings' => Bnpl_settings(),
             'flash' => take_flash(),
         ];

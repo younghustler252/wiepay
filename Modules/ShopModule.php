@@ -2,7 +2,7 @@
 
 function ShopModule_NavigationFilter(NavigationFilter $navigationFilter)
 {
-        $navigationFilter->addLink('Marketplace', '/products', 10, 'GET', [
+        $navigationFilter->addLink('Explore', '/products', 10, 'GET', [
             'group' => 'primary',
             'match' => ['/products', '/product'],
         ]);

@@ -433,6 +433,8 @@ CREATE TABLE paylater_profiles (
     review_note VARCHAR(255) NOT NULL DEFAULT '',
     reviewed_by INT UNSIGNED NULL,
     reviewed_at DATETIME NULL,
+    agreement_version VARCHAR(20) NULL,
+    agreement_accepted_at DATETIME NULL,
     created_at DATETIME NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY paylater_profiles_user_id_unique (user_id),

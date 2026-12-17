@@ -157,3 +157,55 @@ function PayLaterModule_decide(bool $approve)
 
         redirect('/admin/paylater/view?id=' . $id);
     }
+
+// The agreement the customer accepts before Pay later switches on. Everything it
+// states about limits comes from PayLater_standing(), so it cannot promise more than
+// checkout will allow.
+function PayLaterModule_agreement()
+{
+        $account = User_current();
+
+        if ($account === null){
+            redirect('/login?next=/bnpl/agreement');
+            return null;
+        }
+
+        $standing = PayLater_standing((int) $account['id']);
+
+        if ($standing['state'] != 'agreement'){
+            redirect('/bnpl');
+            return null;
+        }
+
+        return [
+            'standing' => $standing,
+            'version' => PayLater_agreementVersion(),
+            'validMonths' => PayLater_settings()['valid_months'],
+            'flash' => take_flash(),
+        ];
+    }
+
+function PayLaterModule_accept()
+{
+        $account = User_current();
+
+        if ($account === null){
+            redirect('/login?next=/bnpl/agreement');
+            return;
+        }
+
+        if (get_request_param('agree') !== '1'){
+            set_flash('Tick the box to accept the agreement', 'error');
+            redirect('/bnpl/agreement');
+            return;
+        }
+
+        try {
+            PayLater_accept((int) $account['id']);
+            set_flash('Pay later is now active on your account', 'success');
+            redirect('/bnpl');
+        } catch (Exception $e) {
+            set_flash($e->getMessage(), 'error');
+            redirect('/bnpl');
+        }
+    }

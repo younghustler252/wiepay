@@ -1,0 +1,167 @@
+# php tests/run.php  (PHP 8.3.6, SQLite, clean checkout, no symlink)
+# base: origin/phone-login dc4f85c; no Modules symlink: none
+
+  ok    fixtures: seeded order and merchant product exist
+
+Guests
+  ok    guest /orders redirects to sign in
+  ok    guest /account redirects to sign in
+  ok    guest /account/settings redirects to sign in
+  ok    a forged post to the Pay later dismiss route is rejected
+
+Bottom navigation
+  ok    tabs are Home, Explore, Cart, Orders, Account in that order
+  ok    Pay later is not a permanent tab
+  ok    the cart tab carries a live badge element
+  ok    guest / lights Home
+  ok    guest /products lights Explore
+  ok    guest /products?merchant=Bola+Electronics lights Explore
+  ok    guest /product?slug=solar-lantern lights Explore
+  ok    guest /cart lights Cart
+  ok    guest /login lights Account
+
+Home, Explore and product pages
+  ok    home leads with real sellers
+  ok    home does not tell everyone "Pay now or later"
+  ok    home Pay later band says it is for salary earners and optional
+  ok    Explore renders product cards
+  ok    Explore no longer says "Pay now or later"
+  ok    no product card shows an instalment schedule
+  ok    merchant products link their seller to that seller's catalogue
+  ok    seller catalogue lists only that seller's products
+  ok    seller catalogue is labelled as a seller
+  ok    on-page search keeps the seller filter
+  ok    a search with no results shows the empty state and a way back
+  ok    a price floor above every product shows the empty state
+  ok    a price filter narrows the catalogue
+  ok    product page links the seller
+  ok    product page promises no instalment amounts
+  ok    product page Pay later copy is informational for guests
+
+Dashboard, Orders and Settings (Ada)
+  ok    dashboard greets the customer
+  ok    dashboard no longer carries the profile form
+  ok    dashboard no longer leads with a wallet balance hero
+  ok    dashboard offers a route to Settings and Orders
+  ok    onboarding prompt appears until delivery details exist
+  ok    Ada was approved by the demo data, so her dashboard shows that, not an invitation
+  ok    signed in /account lights Account
+  ok    signed in /account/settings lights Account
+  ok    signed in /orders lights Orders
+  ok    signed in /order?reference=seed_1797548608_187c9be5 lights Orders
+  ok    signed in /bnpl lights Account
+  ok    signed in /wallet lights Account
+  ok    Orders lists the customer's own order
+  ok    Orders shows payment and fulfilment as separate statuses
+  ok    a paid order belongs to exactly one lifecycle group, never "awaiting" or "closed"
+  ok    an empty filter explains itself and offers all orders
+  ok    an unknown status falls back to all orders
+  ok    another customer never sees Ada's orders
+  ok    a customer with no orders gets a useful empty state
+
+Settings validation
+  ok    settings holds details, email, security and sign out
+  ok    saving without a CSRF token is rejected
+  ok    ...and changes nothing
+  ok    an invalid name is explained beside the field
+  ok    what the customer typed is kept after a rejected save
+  ok    nothing was saved by the rejected attempt
+  ok    the error does not linger on the next visit
+  ok    a valid save confirms and persists
+
+Pay later: the real application workflow (Tunde)
+  ok    a customer who has not applied sees the not-applied status
+  ok    Apply is a live link to the existing application workflow
+  ok    the page never claims applications are closed
+  ok    no limit or approval is shown before one exists
+  ok    it explains the salary route and how checkout works
+  ok    guest Pay later copy says salary earners, not everyone
+  ok    before onboarding, Tunde gets no Pay later invitation
+  ok    Tunde saves his delivery address
+  ok    once onboarded, the optional invitation appears with a live Apply link
+  ok    "Not now" hides the invitation and returns to the dashboard
+  ok    "Not now" is scoped to the session and does not pretend to be permanent
+  ok    guests are never shown the invitation
+  ok    the existing application form opens
+  ok    the application is accepted by the existing workflow
+  ok    it is stored as a pending application with its two documents
+  ok    the Pay later centre now shows the application under review
+  ok    no Apply button is offered while it is under review
+  ok    the dashboard shows the same status, even after "Not now"
+  ok    applying twice is not possible
+  ok    the admin queue lists the application
+  ok    an admin approves it through the existing review workflow
+  ok    after approval the customer is asked to accept the agreement
+  ok    no limit is promised before acceptance
+  ok    the dashboard shows the same step
+  ok    checkout does NOT offer Pay later to an approved customer who has not accepted
+  ok    forcing a Pay later checkout is refused, with no plan and no order
+  ok    the agreement shows the real limits and the terms
+  ok    accepting without ticking the box does nothing
+  ok    a guest cannot open the agreement
+  ok    accepting activates Pay later and records the version and time
+  ok    the customer now sees Pay later as active with the backend limit
+  ok    an active customer is not asked to apply or accept again
+  ok    the agreement page redirects once accepted
+  ok    checkout now offers Pay later
+  ok    the product page tells an active customer what they can pay later
+
+Regression: authentication, seller login, checkout and orders
+  ok    a wrong password does not sign anyone in
+  ok    a customer's details do not work on the seller sign-in
+  ok    a seller signs in with phone and password and reaches the seller area
+  ok    the seller bottom navigation is intact
+  ok    signing out ends the seller session
+  ok    checkout opens for a customer with a cart and offers the normal methods
+  ok    an accepted customer inside their limit is offered Pay later
+  ok    wallet or card are still offered next to it
+  ok    a normal (non Pay later) order still goes through
+  ok    and it appears in the customer's orders
+
+Application log
+  ok    these flows wrote no PHP errors or warnings to the app log
+
+Pay later status card, every state
+  ok    no application: not_applied, and Apply is available through the existing workflow
+  ok    ...which agrees with the workflow's own rule
+  ok    an unverified phone is told to verify first, because the workflow requires it
+  ok    ...and the card links to /verify rather than a dead end
+  ok    pending application: under_review, cannot apply again
+  ok    under_review: shows progress, no Apply, no money
+  ok    approved but not accepted: state is agreement, no one can use it yet
+  ok    ...the backend refuses any split at checkout and when starting a plan
+  ok    ...PayLater_guard() throws, which is what checkout and plan activation call
+  ok    agreement card: asks to review and accept, shows no money, no Apply
+  ok    accepting activates it: state approved, with the backend's limits
+  ok    ...and the same guard now lets an in-limit split through
+  ok    a changed agreement version has to be accepted again
+  ok    a pending application cannot be accepted
+  ok    a rejected application cannot be accepted
+  ok    an expired approval cannot be accepted
+  ok    approved salary: approved, limits come straight from the backend standing
+  ok    approved: shows what the customer can pay later, per month and for how long
+  ok    approved: the starter limit is explained until a plan is repaid
+  ok    approved: no Apply action
+  ok    after a plan is repaid the limit is the full one, not the starter share
+  ok    a running plan makes the state active and reports the next payment
+  ok    active: shows the next payment and date
+  ok    active: the limit already reflects what is owed
+  ok    rejected: declined with the reviewer's reason, and applying again is allowed
+  ok    declined: shows the reason, offers Apply again, shows no money
+  ok    an old approval: expired, and sending new salary details is allowed
+  ok    expired: offers to send new salary details and shows no money
+  ok    a salary below the lowest band: ineligible, with the backend's reason
+  ok    ineligible: explains, offers no Apply and no money
+  ok    an overdue instalment pauses new credit and says why
+  ok    overdue: shows the reason and a Pay now route, no money
+  ok    every state the Pay later centre can report has its own card copy
+  ok    not_applied: a live Apply link and the optional, never-blocks-shopping promise
+  ok    the card never says applications are closed
+  ok    money is ignored unless the state is approved or active
+  ok    an unknown state falls back to the safe not-applied copy
+  ok    invite variant adds "Not now" (a POST with CSRF) and a Learn more link
+  ok    full variant has no "Not now"
+  ok    the invitation shows only for an onboarded customer who can apply and has not applied
+
+--------------------------------------------------
+143 passed, 0 failed
