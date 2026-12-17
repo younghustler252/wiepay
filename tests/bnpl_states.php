@@ -60,11 +60,11 @@ function newCustomer(string $label, bool $verified = true): array
     );
     return User_findById((int) db_insert_id());
 }
-function profile(array $user, string $status, ?float $verified, string $reviewedAt = '', string $note = ''): void
+function profile(array $user, string $status, ?float $verified, string $reviewedAt = '', string $note = '', bool $accepted = true): void
 {
     db_query(
-        "INSERT INTO paylater_profiles (user_id, employer, pay_day, declared_salary, verified_salary, status, review_note, reviewed_at, created_at) VALUES (?, 'Acme', 25, 250000, ?, ?, ?, ?, ?)",
-        [$user['id'], $verified, $status, $note, $reviewedAt === '' ? null : $reviewedAt, date('Y-m-d H:i:s')]
+        "INSERT INTO paylater_profiles (user_id, employer, pay_day, declared_salary, verified_salary, status, review_note, reviewed_at, agreement_version, agreement_accepted_at, created_at) VALUES (?, 'Acme', 25, 250000, ?, ?, ?, ?, ?, ?, ?)",
+        [$user['id'], $verified, $status, $note, $reviewedAt === '' ? null : $reviewedAt, $accepted ? PayLater_agreementVersion() : null, $accepted ? date('Y-m-d H:i:s') : null, date('Y-m-d H:i:s')]
     );
 }
 function plan(array $user, string $status, string $installmentStatus, string $dueAt): void
@@ -102,12 +102,45 @@ expect('pending application: under_review, cannot apply again', $c['state'] === 
 $html = card($c);
 expect('under_review: shows progress, no Apply, no money', strpos($html, 'Application under review') !== false && !$hasApply($html) && !$showsMoney($html));
 
+$user = newCustomer('Awaiting agreement');
+profile($user, 'approved', 250000, $now, '', false);
+$c = BnplModule_centre($user);
+expect('approved but not accepted: state is agreement, no one can use it yet', $c['state'] === 'agreement' && $c['can_apply'] === false);
+$standing = PayLater_standing((int) $user['id']);
+expect('...the backend refuses any split at checkout and when starting a plan', $standing['state'] === 'agreement'
+    && PayLater_refusal($standing, 20000, 2) === 'Accept your Pay later agreement to start using it');
+$blocked = false;
+try { PayLater_guard((int) $user['id'], 20000, 2); } catch (Exception $e) { $blocked = true; }
+expect('...PayLater_guard() throws, which is what checkout and plan activation call', $blocked);
+$html = card($c);
+expect('agreement card: asks to review and accept, shows no money, no Apply', strpos($html, 'Review and accept') !== false && strpos($html, url('/bnpl/agreement')) !== false && !$hasApply($html) && !$showsMoney($html));
+PayLater_accept((int) $user['id']);
+$c = BnplModule_centre($user);
+expect('accepting activates it: state approved, with the backend\'s limits', $c['state'] === 'approved' && $matches($user, $c));
+$blocked = false;
+try { PayLater_guard((int) $user['id'], 20000, 2); } catch (Exception $e) { $blocked = true; }
+expect('...and the same guard now lets an in-limit split through', $blocked === false);
+db_query("UPDATE paylater_profiles SET agreement_version = 'older' WHERE user_id = ?", [$user['id']]);
+expect('a changed agreement version has to be accepted again', PayLater_standing((int) $user['id'])['state'] === 'agreement');
+foreach ([['pending', null], ['rejected', null]] as [$status, $salary]) {
+    $other = newCustomer("Cannot accept {$status}");
+    profile($other, $status, $salary, $now, '', false);
+    $refused = false;
+    try { PayLater_accept((int) $other['id']); } catch (Exception $e) { $refused = true; }
+    expect("a {$status} application cannot be accepted", $refused);
+}
+$other = newCustomer('Cannot accept expired');
+profile($other, 'approved', 250000, date('Y-m-d H:i:s', strtotime('-2 years')), '', false);
+$refused = false;
+try { PayLater_accept((int) $other['id']); } catch (Exception $e) { $refused = true; }
+expect('an expired approval cannot be accepted', $refused);
+
 $user = newCustomer('Approved');
 profile($user, 'approved', 250000, $now);
 $c = BnplModule_centre($user);
 expect('approved salary: approved, limits come straight from the backend standing', $c['state'] === 'approved' && $c['can_apply'] === false && $matches($user, $c) && $c['available'] > 0);
 $html = card($c);
-expect('approved: shows what the customer can pay later, per month and for how long', strpos($html, 'You are approved for Pay later') !== false
+expect('approved: shows what the customer can pay later, per month and for how long', strpos($html, 'Pay later is active') !== false
     && strpos($html, format_money($c['available'])) !== false && strpos($html, format_money($c['monthly'])) !== false && strpos($html, 'up to ' . $c['months'] . ' payments') !== false);
 expect('approved: the starter limit is explained until a plan is repaid', $c['starter'] === true && strpos($html, 'grows once you have repaid') !== false);
 expect('approved: no Apply action', !$hasApply($html) && !$hasDisabled($html));
@@ -158,7 +191,7 @@ expect('an overdue instalment pauses new credit and says why', $c['state'] === '
 $html = card($c, 'summary');
 expect('overdue: shows the reason and a Pay now route, no money', strpos($html, 'Pay later is paused') !== false && strpos($html, 'Pay now') !== false && !$showsMoney($html));
 
-expect('every state the backend can report has its own card copy', count(array_unique(array_map(fn ($state) => card(['state' => $state, 'can_apply' => false]), ['not_applied', 'under_review', 'approved', 'active', 'declined', 'expired', 'ineligible', 'overdue']))) === 8);
+expect('every state the Pay later centre can report has its own card copy', count(array_unique(array_map(fn ($state) => card(['state' => $state, 'can_apply' => false]), ['not_applied', 'under_review', 'agreement', 'approved', 'active', 'declined', 'expired', 'ineligible', 'overdue']))) === 9);
 
 // ---- the card itself
 $html = card(['state' => 'not_applied', 'can_apply' => true]);

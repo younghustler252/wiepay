@@ -12,7 +12,8 @@ admin review can never disagree.
 | --- | --- | --- |
 | `not_applied` | no row in `paylater_profiles` | yes, to `/bnpl/apply` |
 | `under_review` | profile `pending` | no |
-| `approved` | profile `approved`, in date, salary in a band, nothing overdue | no |
+| `agreement` | approved and in date, salary in a band, but the agreement is not accepted | no, shows "Review and accept" |
+| `approved` | as `agreement`, and the agreement is accepted: Pay later is active | no |
 | `active` | as `approved`, and a plan is running with money owed | no |
 | `declined` | profile `rejected`; `reason` is the reviewer's note | yes, "Apply again" |
 | `expired` | approval older than `paylater.valid_months` | yes, "Send new salary details" |
@@ -25,10 +26,42 @@ the phone is not verified yet, `needs_verify` is true and the card links to `/ve
 because `/bnpl/apply` requires it. The UI never says applications are closed and never renders a
 disabled Apply.
 
+## Agreement acceptance and activation
+
+**The gap this closes.** On `phone-login` an application that an admin approved could be used at
+checkout immediately: `PayLater_standing()` returned `ok` straight after approval, and nothing
+recorded that the customer had agreed to any terms. Approval is now only the first of two steps.
+
+1. An admin approves the application (unchanged).
+2. The customer reads and accepts the agreement at `/bnpl/agreement`. Acceptance is what
+   activates the facility. There is no other "activation" concept in the backend (`Bnpl_activate()`
+   starts an individual plan after its first payment, which is a different thing).
+
+How it is enforced: `PayLater_standing()` returns state `agreement`, not `ok`, until
+`paylater_profiles.agreement_accepted_at` is set for the current `PayLater_agreementVersion()`.
+Everything that refuses on state therefore refuses: the checkout payment-method filter stops
+offering instalments, `PayLater_guard()` (called by `Checkout_process()` and by `Bnpl_start`/plan
+activation) throws, and the checkout page explains why. A forced `payment_method=bnpl` post is
+refused and creates no order or plan.
+
+Acceptance is reset to "not accepted" when a customer re-applies or an admin approves again
+(the salary may have changed), when the profile expires, and when the agreement version is bumped.
+`PayLater_accept()` only works on an approved, in-date application in a salary band.
+
+**Existing customers.** Run `php upgrade.php` to add `agreement_version` and
+`agreement_accepted_at` (nothing else is touched). Customers approved before this change
+have no acceptance recorded, so they will see "Approved. One step left" and cannot use
+instalments until they accept. That is intended, but tell support before deploying.
+
+**Wording needs sign-off.** The terms on the agreement page only state what the system actually
+does (limits from the verified salary, first part at checkout and the rest on pay day, new plans
+paused once an instalment is over a day late, salary valid for a set number of months). It is not
+reviewed legal text. Have it reviewed, then bump `PayLater_agreementVersion()`.
+
 ## Money
 
-`available`, `monthly`, `months` and `starter` are copied from `PayLater_standing()` for the
-`approved` and `active` states only. They are the same figures `PayLater_refusal()` enforces at
+`available`, `monthly`, `months` and `starter` are copied from `PayLater_standing()`. The card
+shows them for `approved` and `active` only; the agreement page shows them for `agreement`. They are the same figures `PayLater_refusal()` enforces at
 the checkout, which also decides which instalment choices the payment-method filter offers. The
 card shows "You can pay later for up to", "Most a month" and the longest plan. There is no
 separate "credit limit": the backend stores a verified salary and derives limits from its band,

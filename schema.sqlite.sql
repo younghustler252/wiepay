@@ -352,6 +352,8 @@ CREATE TABLE paylater_profiles (
     review_note TEXT NOT NULL DEFAULT '',
     reviewed_by INTEGER NULL,
     reviewed_at TEXT NULL,
+    agreement_version TEXT NULL,
+    agreement_accepted_at TEXT NULL,
     created_at TEXT NOT NULL
 );
 

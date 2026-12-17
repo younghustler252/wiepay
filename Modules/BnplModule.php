@@ -127,8 +127,8 @@ function BnplModule_collectDue()
 // verified salary band and any overdue instalment) in the words the screens need.
 // See docs/bnpl-credit-centre-contract.md for the field list.
 //
-//   state       not_applied | under_review | approved | active | declined
-//               | expired | ineligible | overdue
+//   state       not_applied | under_review | agreement | approved | active
+//               | declined | expired | ineligible | overdue
 //   can_apply   the existing /bnpl/apply workflow will accept an application now
 //   needs_verify  the phone is not verified yet, which the workflow requires first
 //   available   most the customer may owe on a new plan today (approved / active)
@@ -176,6 +176,12 @@ function BnplModule_centre(array $account)
             case 'overdue':
                 $centre['state'] = 'overdue';
                 $centre['reason'] = $standing['reason'];
+                break;
+            case 'agreement':
+                $centre['state'] = 'agreement';
+                $centre['available'] = (float) $standing['available'];
+                $centre['monthly'] = (float) $standing['monthly'];
+                $centre['months'] = (int) $standing['months'];
                 break;
             case 'ok':
                 $centre['state'] = 'approved';

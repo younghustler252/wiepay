@@ -15,7 +15,9 @@ $copy = [
         'text' => 'Pay later is for salary earners. Apply once with proof of your salary. It is optional and never affects normal shopping, your wallet or card payments.'],
     'under_review' => ['pill' => 'pending', 'title' => 'Application under review',
         'text' => 'We are checking your salary documents and will text you the result. You can keep shopping as usual meanwhile.'],
-    'approved' => ['pill' => 'approved', 'title' => 'You are approved for Pay later',
+    'agreement' => ['pill' => 'pending', 'title' => 'Approved. One step left',
+        'text' => 'Read and accept your Pay later agreement to switch it on. Until then Pay later cannot be used at checkout.'],
+    'approved' => ['pill' => 'approved', 'title' => 'Pay later is active',
         'text' => 'Choose Pay in instalments at checkout when an order qualifies.'],
     'active' => ['pill' => 'active', 'title' => 'Pay later',
         'text' => 'You have a plan running. You can start another at checkout while you are within your limit.'],
@@ -29,11 +31,11 @@ $copy = [
         'text' => 'New instalment plans are paused until your overdue payment is cleared. Your wallet and card still work.'],
 ];
 $view = $copy[$state] ?? $copy['not_applied'];
-$pillLabels = ['under_review' => 'Under review', 'approved' => 'Approved', 'active' => 'Active', 'declined' => 'Not approved',
+$pillLabels = ['under_review' => 'Under review', 'agreement' => 'Accept to activate', 'approved' => 'Active', 'active' => 'Active', 'declined' => 'Not approved',
     'expired' => 'Renew', 'ineligible' => 'Not eligible', 'overdue' => 'Overdue'];
 $applyLabels = ['not_applied' => 'Apply for Pay later', 'declined' => 'Apply again', 'expired' => 'Send new salary details'];
 $showMoney = $state === 'approved' || $state === 'active';
-$showDetail = $reason !== '' && in_array($state, ['declined', 'expired', 'ineligible', 'overdue', 'not_applied'], true);
+$showDetail = $reason !== '' && in_array($state, ['declined', 'ineligible', 'overdue', 'not_applied'], true);
 $compact = $variant === 'invite';
 ?>
 <section class="card relative" aria-label="Pay later status" data-bnpl-state="<?php echo htmlspecialchars($state); ?>">
@@ -79,6 +81,8 @@ $compact = $variant === 'invite';
             <a class="btn" href="<?php echo url('/verify'); ?>">Verify your phone to apply</a>
         <?php elseif ($canApply): ?>
             <a class="btn" href="<?php echo url('/bnpl/apply'); ?>"><?php echo htmlspecialchars($applyLabels[$state] ?? 'Apply for Pay later'); ?></a>
+        <?php elseif ($state === 'agreement'): ?>
+            <a class="btn" href="<?php echo url('/bnpl/agreement'); ?>">Review and accept</a>
         <?php elseif ($state === 'overdue' && $variant !== 'full'): ?>
             <a class="btn" href="<?php echo url('/bnpl'); ?>">Pay now</a>
         <?php endif; ?>

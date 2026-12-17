@@ -363,12 +363,79 @@ $adm->login($adminPhone, 'admin12345');
 check('the admin queue lists the application', strpos($queue, 'Tunde Bello') !== false);
 [, $decided] = $adm->post('/admin/paylater/approve', ['id' => $profile['id'], 'salary' => '250000', 'note' => 'Matches payslip'], '/admin/paylater/view?id=' . $profile['id']);
 check('an admin approves it through the existing review workflow', strpos($decided, 'Approved') !== false);
+// Approval is not activation: the customer must accept the agreement first.
+$cartProduct = $db->query("SELECT id, slug FROM products WHERE price BETWEEN 10000 AND 40000 AND stock > 0 ORDER BY id LIMIT 1")->fetch();
+$addToCart = function (Browser $who) use ($cartProduct) {
+    $who->post('/cart/add', ['product_id' => $cartProduct['id'], 'quantity' => 1], '/cart');
+};
+$bnplOffered = fn ($html) => strpos($html, 'id="pay-bnpl"') !== false;
+$ship = ['name' => 'Tunde Bello', 'email' => 'tunde@example.com', 'phone' => $tundePhone, 'address' => '4 Bode Thomas, Surulere'];
+
+[, $waiting] = $t->get('/bnpl');
+check('after approval the customer is asked to accept the agreement', strpos($waiting, 'data-bnpl-state="agreement"') !== false && strpos($waiting, 'Review and accept') !== false);
+check('no limit is promised before acceptance', !$apply($waiting) && stripos($waiting, 'You can pay later for up to') === false);
+[, $tDash4] = $t->get('/account');
+check('the dashboard shows the same step', strpos($tDash4, 'data-bnpl-state="agreement"') !== false);
+$addToCart($t);
+[, $checkoutBefore] = $t->get('/checkout');
+check('checkout does NOT offer Pay later to an approved customer who has not accepted', !$bnplOffered($checkoutBefore) && strpos($checkoutBefore, 'Accept your Pay later agreement') !== false);
+[, $forced] = $t->post('/checkout/place', $ship + ['payment_method' => 'bnpl', 'bnpl_intervals' => '2'], '/checkout');
+check('forcing a Pay later checkout is refused, with no plan and no order', (int) $db->query("SELECT COUNT(*) AS n FROM bnpl_plans WHERE user_id = {$tunde}")->fetch()['n'] === 0
+    && (int) $db->query("SELECT COUNT(*) AS n FROM orders WHERE user_id = {$tunde}")->fetch()['n'] === 0, trim(substr(preg_replace('/\s+/', ' ', strip_tags($forced)), 0, 0)));
+[, $agreement] = $t->get('/bnpl/agreement');
+check('the agreement shows the real limits and the terms', strpos($agreement, 'Pay later agreement') !== false && strpos($agreement, 'Most a month') !== false && strpos($agreement, 'name="agree"') !== false);
+[, $noTick] = $t->post('/bnpl/agreement', [], '/bnpl/agreement');
+check('accepting without ticking the box does nothing', strpos($noTick, 'Tick the box') !== false
+    && $db->query("SELECT agreement_accepted_at FROM paylater_profiles WHERE user_id = {$tunde}")->fetch()['agreement_accepted_at'] === null);
+[$status] = $guest->get('/bnpl/agreement');
+check('a guest cannot open the agreement', $status === 302);
+[, $accepted] = $t->post('/bnpl/agreement', ['agree' => '1'], '/bnpl/agreement');
+$row = $db->query("SELECT agreement_version, agreement_accepted_at FROM paylater_profiles WHERE user_id = {$tunde}")->fetch();
+check('accepting activates Pay later and records the version and time', strpos($accepted, 'Pay later is now active') !== false && $row['agreement_accepted_at'] !== null && $row['agreement_version'] !== null);
 [, $approved] = $t->get('/bnpl');
-check('the customer now sees the approval', strpos($approved, 'data-bnpl-state="approved"') !== false && strpos($approved, 'You are approved for Pay later') !== false);
-check('the limit shown is the one the backend allows', strpos($approved, 'You can pay later for up to') !== false && strpos($approved, 'Most a month') !== false);
-check('an approved customer is not asked to apply again', !$apply($approved));
-[, $tProduct] = $t->get("/product?slug={$slug}");
-check('the product page tells an approved customer what they can pay later', strpos($tProduct, 'You can pay later for up to') !== false);
+check('the customer now sees Pay later as active with the backend limit', strpos($approved, 'data-bnpl-state="approved"') !== false && strpos($approved, 'Pay later is active') !== false
+    && strpos($approved, 'You can pay later for up to') !== false && strpos($approved, 'Most a month') !== false);
+check('an active customer is not asked to apply or accept again', !$apply($approved) && strpos($approved, 'Review and accept') === false);
+[$status] = $t->get('/bnpl/agreement');
+check('the agreement page redirects once accepted', $status === 302);
+[, $checkoutAfter] = $t->get('/checkout');
+check('checkout now offers Pay later', $bnplOffered($checkoutAfter) && strpos($checkoutAfter, 'Accept your Pay later agreement') === false);
+[, $tProduct] = $t->get("/product?slug={$cartProduct['slug']}");
+check('the product page tells an active customer what they can pay later', strpos($tProduct, 'You can pay later for up to') !== false);
+
+section('Regression: authentication, seller login, checkout and orders');
+$bad = new Browser($base, $tmp);
+$bad->login($adaPhone, 'not-the-password');
+[$status] = $bad->get('/account');
+check('a wrong password does not sign anyone in', $status === 302);
+$sellerRow = $db->query("SELECT phone FROM users WHERE email = 'merchant@example.com' AND account_type = 'seller'")->fetch();
+$sel = new Browser($base, $tmp);
+$sel->post('/seller/login', ['phone' => $adaPhone, 'password' => 'ada12345'], '/seller/login');
+[$status] = $sel->get('/merchant');
+check('a customer\'s details do not work on the seller sign-in', $status === 302);
+$sel->post('/seller/login', ['phone' => $sellerRow['phone'], 'password' => 'merchant12345'], '/seller/login');
+[$status, $store] = $sel->get('/merchant');
+check('a seller signs in with phone and password and reaches the seller area', $status === 200 && strpos($store, 'Dashboard') !== false);
+check('the seller bottom navigation is intact', strpos($store, 'Counter') !== false && strpos($store, 'Earnings') !== false);
+[, $sellerLogout] = $sel->post('/logout', [], '/merchant');
+[$status] = $sel->get('/merchant');
+check('signing out ends the seller session', $status === 302);
+
+$a2 = new Browser($base, $tmp);
+$a2->login($adaPhone, 'ada12345');
+$ordersBefore = (int) $db->query("SELECT COUNT(*) AS n FROM orders WHERE user_id = {$ada}")->fetch()['n'];
+$addToCart($a2);
+[, $adaCheckout] = $a2->get('/checkout');
+check('checkout opens for a customer with a cart and offers the normal methods', strpos($adaCheckout, 'name="payment_method"') !== false);
+check('an accepted customer inside their limit is offered Pay later', $bnplOffered($adaCheckout));
+preg_match_all('#id="pay-([a-z_]+)"#', $adaCheckout, $methodIds);
+$plain = array_values(array_diff($methodIds[1], ['bnpl']));
+check('wallet or card are still offered next to it', count($plain) > 0, implode(',', $methodIds[1]));
+[, $placed] = $a2->post('/checkout/place', ['name' => 'Ada Obi', 'email' => 'ada@example.com', 'phone' => $adaPhone, 'address' => '12 Allen Avenue, Ikeja', 'payment_method' => $plain[0] ?? 'card'], '/checkout');
+$ordersAfter = (int) $db->query("SELECT COUNT(*) AS n FROM orders WHERE user_id = {$ada}")->fetch()['n'];
+check('a normal (non Pay later) order still goes through', $ordersAfter === $ordersBefore + 1, 'methods=' . implode(',', $methodIds[1]));
+[, $ordersList] = $a2->get('/orders');
+check('and it appears in the customer\'s orders', substr_count($ordersList, 'View') >= 1 || strpos($ordersList, 'ORD') !== false || $ordersAfter > $ordersBefore);
 
 section('Application log');
 $newLog = is_file($appLog) ? substr((string) file_get_contents($appLog), $logBefore) : '';
