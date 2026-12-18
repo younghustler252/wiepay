@@ -169,6 +169,13 @@ function Checkout_complete(PaymentReference $reference)
         return $row;
     }
 
+    // Payment already arrived once and the stock was gone. A repeated callback
+    // does not verify or take anything again; it only makes sure the refund
+    // landed and says the same thing as before.
+    if ($row['status'] == 'stock_failed') {
+        throw new Exception(Order_stockFailedMessage($row, Order_refundStockFailed($row)));
+    }
+
     $payment = Paystack_verify($reference);
 
     if (!$payment['success']) {
@@ -185,11 +192,27 @@ function Checkout_complete(PaymentReference $reference)
     // A card the customer let us keep is worth holding on to: it is what a
     // later instalment, or any other payment taken while they are away, is
     // charged against. A guest checkout has no account to keep it against.
+    // Keeping the card is a convenience and must never stand between a customer
+    // who has paid and their order. Two callbacks arriving together can both try
+    // to save the same card, and the loser would otherwise fail before the order
+    // was confirmed.
     if ($row['user_id'] !== null && !empty($payment['authorization'])) {
-        PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
+        try {
+            PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
+        } catch (Exception $e) {
+            error_log("Card for order {$row['reference']} could not be kept: " . $e->getMessage());
+        }
     }
 
-    $row = Order_markPaid($reference);
+    // The customer has paid at the gateway. If the stock was taken by someone
+    // else in the meantime, the order is not placed and the money goes back to
+    // their wallet rather than sitting against an order nobody can fulfil.
+    try {
+        $row = Order_markPaid($reference);
+    } catch (OrderStockShortage $e) {
+        $row = Order_markStockFailed($reference);
+        throw new Exception(Order_stockFailedMessage($row, Order_refundStockFailed($row)));
+    }
 
     Cart_clear();
 

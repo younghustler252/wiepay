@@ -545,6 +545,16 @@ function Bnpl_settle(array $installment, string $channel, string $paymentReferen
     ));
 
     $plan = Bnpl_activate($plan);
+
+    if ($plan['status'] == 'cancelled') {
+        return [
+            'status' => 'failed',
+            'reason' => 'Something in your order sold out while your payment was being confirmed, so the order was not placed. Your payment is now in your wallet.',
+            'installment' => Bnpl_findInstallment((int) $installment['id']),
+            'plan' => $plan,
+        ];
+    }
+
     $plan = Bnpl_revive($plan);
     $plan = Bnpl_settleWhenComplete($plan);
 
@@ -605,7 +615,47 @@ function Bnpl_activate(array $plan)
     $row = Order_findById((int) $plan['order_id']);
 
     if ($row !== null && $row['status'] != 'paid') {
-        Order_markPaid(new PaymentReference($row['reference']));
+        try {
+            Order_markPaid(new PaymentReference($row['reference']));
+        } catch (OrderStockShortage $e) {
+            return Bnpl_abandonForStock($plan, $row);
+        }
+    }
+
+    return Bnpl_findPlan((int) $plan['id']);
+}
+
+// The first instalment cleared but the goods sold out before the order could
+// take its stock. Nothing has been released, so the plan is dropped, the order is
+// held out of 'paid', and what the customer paid goes back to their wallet under
+// the same reference Bnpl_refundCancelled uses, so a repeated callback credits
+// once. The instalment is marked refunded so it can never read as paid again.
+function Bnpl_abandonForStock(array $plan, array $order)
+{
+    Order_markStockFailed(new PaymentReference($order['reference']));
+
+    db_query("UPDATE bnpl_plans SET status = ? WHERE id = ? AND status = ?", ['cancelled', (int) $plan['id'], 'active']);
+
+    foreach (db_fetch_all("SELECT * FROM bnpl_installments WHERE plan_id = ? AND status = ?", [(int) $plan['id'], 'paid']) as $installment) {
+        try {
+            Wallet_credit(
+                (int) $plan['user_id'],
+                new PositiveMoney((float) $installment['amount']),
+                new PaymentReference('REFUND-' . Bnpl_attemptReference($installment['reference'], (int) $installment['attempts'])),
+                'refund'
+            );
+        } catch (Exception $e) {
+            // Credited a moment ago by a concurrent request: nothing more to do.
+            $existing = Wallet_findTransaction(
+                new PaymentReference('REFUND-' . Bnpl_attemptReference($installment['reference'], (int) $installment['attempts']))
+            );
+
+            if ($existing === null || $existing['status'] != 'success') {
+                throw $e;
+            }
+        }
+
+        db_query("UPDATE bnpl_installments SET status = ? WHERE id = ? AND status = ?", ['refunded', (int) $installment['id'], 'paid']);
     }
 
     return Bnpl_findPlan((int) $plan['id']);

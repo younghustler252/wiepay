@@ -61,6 +61,23 @@ function Order_place(array $customer, array $items, float $total, string $paymen
         return $id;
     }
 
+// Raised when an order is paid for but its stock cannot be allocated. It is its
+// own type so a caller holding the customer's money can tell "sold out" from any
+// other failure and put the money back, instead of leaving a paid order that
+// nobody can fulfil.
+class OrderStockShortage extends Exception
+{
+}
+
+// Turns a pending order into a paid one and takes its stock, as one step.
+//
+// The status change is a claim: it only succeeds for the single caller that
+// finds the order unpaid, so a repeated or concurrent callback cannot take the
+// stock a second time. Each line is then taken with a conditional update that
+// refuses to go below zero. If any line is short the whole transaction is rolled
+// back, so an order is never left paid without its stock. Inside a caller's own
+// transaction (wallet checkout, counter sale) that caller's rollback undoes the
+// debit as well.
 function Order_markPaid(PaymentReference $reference)
 {
         $order = Order_findByReference($reference);
@@ -73,15 +90,31 @@ function Order_markPaid(PaymentReference $reference)
             return $order;
         }
 
+        if ($order['status'] == 'stock_failed'){
+            throw new OrderStockShortage("Part of that order sold out before it could be confirmed");
+        }
+
+        $claimed = false;
         $opened = db_begin_transaction();
         try {
-            db_query("UPDATE orders SET status = ? WHERE reference = ?", ['paid', $reference->value()]);
+            $claim = db_query(
+                "UPDATE orders SET status = ? WHERE reference = ? AND status IN (?, ?)",
+                ['paid', $reference->value(), 'pending', 'failed']
+            );
 
-            foreach (Order_items((int) $order['id']) as $item){
-                db_query(
-                    "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
-                    [(int) $item['quantity'], (int) $item['product_id'], (int) $item['quantity']]
-                );
+            $claimed = $claim->rowCount() === 1;
+
+            if ($claimed){
+                foreach (Order_items((int) $order['id']) as $item){
+                    $taken = db_query(
+                        "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                        [(int) $item['quantity'], (int) $item['product_id'], (int) $item['quantity']]
+                    );
+
+                    if ($taken->rowCount() !== 1){
+                        throw new OrderStockShortage($item['name'] . " does not have enough stock left");
+                    }
+                }
             }
 
             if ($opened){
@@ -96,6 +129,19 @@ function Order_markPaid(PaymentReference $reference)
 
         $order = Order_findByReference($reference);
 
+        // Somebody else got there first. They did the work and fire the hooks.
+        if (!$claimed){
+            if ($order['status'] == 'stock_failed'){
+                throw new OrderStockShortage("Part of that order sold out before it could be confirmed");
+            }
+
+            if ($order['status'] != 'paid'){
+                throw new Exception("That order cannot be paid for in its current state");
+            }
+
+            return $order;
+        }
+
         do_action(new OrderPaidHook(
             (int) $order['id'],
             (string) $order['email'],
@@ -105,6 +151,62 @@ function Order_markPaid(PaymentReference $reference)
         ));
 
         return $order;
+    }
+
+// The outcome for an order whose payment arrived but whose stock did not: it
+// stays out of 'paid', so nothing is fulfilled, settled or counted as revenue,
+// and is visible to staff under its own status. The claim means only one caller
+// moves it; later calls are no-ops.
+function Order_markStockFailed(PaymentReference $reference)
+{
+        db_query(
+            "UPDATE orders SET status = ? WHERE reference = ? AND status IN (?, ?)",
+            ['stock_failed', $reference->value(), 'pending', 'failed']
+        );
+
+        return Order_findByReference($reference);
+    }
+
+// Puts the money for a stock_failed order back into the customer's wallet, where
+// it can be spent or withdrawn. Keyed on the order reference, so repeating it
+// (a second callback, a retry after a crash) credits once. A guest has no wallet:
+// the order simply stays stock_failed for staff to refund by hand. Returns true
+// when the money is in the wallet.
+function Order_refundStockFailed(array $order)
+{
+        if (($order['status'] ?? '') != 'stock_failed' || empty($order['user_id'])){
+            return false;
+        }
+
+        try {
+            Wallet_credit(
+                (int) $order['user_id'],
+                new PositiveMoney((float) $order['total']),
+                new PaymentReference('REFUND-' . $order['reference']),
+                'refund'
+            );
+        } catch (Exception $e) {
+            // A concurrent request may have credited it a moment ago.
+            $existing = Wallet_findTransaction(new PaymentReference('REFUND-' . $order['reference']));
+
+            if ($existing === null || $existing['status'] != 'success'){
+                throw $e;
+            }
+        }
+
+        return true;
+    }
+
+// What to tell the customer when their payment could not become an order.
+function Order_stockFailedMessage(array $order, bool $refunded)
+{
+        $message = "Something in your order sold out while your payment was being confirmed, so the order was not placed.";
+
+        if ($refunded){
+            return $message . " " . format_money((float) $order['total']) . " has been returned to your wallet.";
+        }
+
+        return $message . " Your payment is safe. Contact support with reference " . $order['reference'] . " for a refund.";
     }
 
 function Order_markFailed(PaymentReference $reference)
@@ -186,6 +288,7 @@ function Order_paymentStatuses()
             'pending' => 'Pending payment',
             'paid' => 'Paid',
             'failed' => 'Failed',
+            'stock_failed' => 'Out of stock, not placed',
         ];
     }
 

@@ -453,6 +453,16 @@ if ($exit !== 0) {
 }
 $passed += substr_count($output, "  ok ");
 
+section('Stock and payment integrity');
+$run = proc_open([PHP_BINARY, $root . '/tests/order_stock.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, testEnv($dbFile, $base));
+$output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+$exit = proc_close($run);
+echo $output;
+if ($exit !== 0) {
+    $failed[] = 'order_stock.php';
+}
+$passed += substr_count($output, "  ok ");
+
 echo "\n" . str_repeat('-', 50) . "\n";
 echo $passed . ' passed, ' . count($failed) . " failed\n";
 if ($failed) {
