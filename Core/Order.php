@@ -61,23 +61,36 @@ function Order_place(array $customer, array $items, float $total, string $paymen
         return $id;
     }
 
-// The code carried by the exception Order_markPaid throws when stock cannot be
-// taken, so callers can tell "not enough stock" from any other failure.
+// Codes on the exceptions Order_markPaid throws, so a caller that already holds
+// the customer's money can tell "sold out" and "cancelled" from any other failure.
 function Order_stockShortageCode()
 {
         return 409;
     }
 
+function Order_cancelledCode()
+{
+        return 410;
+    }
+
+// The payment states a payment may move to paid. Anything else (a cancelled
+// order, a paid one) is never claimable, however late a callback arrives.
+function Order_claimableStatuses()
+{
+        return ['pending', 'failed', 'payment_review'];
+    }
+
 // An order becomes paid only when every line's stock has really been taken.
 //
 // The status change and the stock deductions are one transaction. The status
-// update is the claim: only the request whose UPDATE moves the order out of an
-// unpaid state goes on to take stock and announce the payment, so a repeated
-// or simultaneous callback finds nothing to claim and changes nothing. Each
-// deduction is conditional on stock being there, and a line that cannot be
-// taken throws and rolls the claim and every earlier line back, so a shortage
-// can never leave a paid order behind. Callers that already hold the customer's
-// money (a gateway payment) catch the exception and use Order_holdForStock.
+// update is the claim: it only succeeds for the single request that finds the
+// order in a claimable state and not cancelled, and only that request takes
+// stock and announces the payment, so a repeated or simultaneous callback finds
+// nothing to claim and changes nothing. Each deduction is conditional on stock
+// being there; a line that cannot be taken undoes the claim and every earlier
+// line and throws, so a shortage can never leave a paid order behind. Callers
+// that already hold the customer's money (a gateway payment) catch the
+// exception and use Order_holdForReview.
 function Order_markPaid(PaymentReference $reference)
 {
         $order = Order_findByReference($reference);
@@ -91,11 +104,13 @@ function Order_markPaid(PaymentReference $reference)
         }
 
         $claimed = false;
+        $taken = [];
         $opened = db_begin_transaction();
         try {
+            $marks = implode(', ', array_fill(0, count(Order_claimableStatuses()), '?'));
             $claimed = db_query(
-                "UPDATE orders SET status = ? WHERE reference = ? AND status <> ?",
-                ['paid', $reference->value(), 'paid']
+                "UPDATE orders SET status = ? WHERE reference = ? AND fulfillment_status <> ? AND status IN ({$marks})",
+                array_merge(['paid', $reference->value(), 'cancelled'], Order_claimableStatuses())
             )->rowCount() === 1;
 
             if ($claimed){
@@ -108,14 +123,16 @@ function Order_markPaid(PaymentReference $reference)
                 });
 
                 foreach ($items as $item){
-                    $taken = db_query(
+                    $ok = db_query(
                         "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
                         [(int) $item['quantity'], (int) $item['product_id'], (int) $item['quantity']]
                     )->rowCount() === 1;
 
-                    if (!$taken){
+                    if (!$ok){
                         throw new Exception($item['name'] . " does not have enough stock left", Order_stockShortageCode());
                     }
+
+                    $taken[] = $item;
                 }
             }
 
@@ -125,33 +142,51 @@ function Order_markPaid(PaymentReference $reference)
         } catch (Exception $e) {
             if ($opened){
                 db_rollback();
+            } elseif ($claimed){
+                // Inside the caller's own transaction there is nothing to roll
+                // back here, so undo exactly what this call did. The caller's
+                // rollback then undoes the rest (a wallet debit, say).
+                foreach ($taken as $item){
+                    db_query("UPDATE products SET stock = stock + ? WHERE id = ?", [(int) $item['quantity'], (int) $item['product_id']]);
+                }
+                db_query("UPDATE orders SET status = ? WHERE reference = ? AND status = ?", [$order['status'], $reference->value(), 'paid']);
             }
             throw $e;
         }
 
-        $order = Order_findByReference($reference);
+        $current = Order_findByReference($reference);
 
-        // Somebody else completed it while this request was waiting.
         if (!$claimed){
-            return $order;
+            // Somebody else completed it while this request was waiting.
+            if ($current['status'] == 'paid'){
+                return $current;
+            }
+
+            if (($current['fulfillment_status'] ?? '') == 'cancelled' || $current['status'] == 'cancelled'){
+                throw new Exception("That order was cancelled", Order_cancelledCode());
+            }
+
+            throw new Exception("That order cannot be paid for in its current state");
         }
 
         do_action(new OrderPaidHook(
-            (int) $order['id'],
-            (string) $order['email'],
-            (float) $order['total'],
-            $order['payment_method'],
+            (int) $current['id'],
+            (string) $current['email'],
+            (float) $current['total'],
+            $current['payment_method'],
             $reference->value()
         ));
 
-        return $order;
+        return $current;
     }
 
-// The customer's payment cleared but the stock is gone. The order is neither
-// paid nor failed: it waits as payment_review, untouched by fulfilment and
-// settlement, until stock returns (the same callback then completes it) or
-// someone refunds it. Nothing is deducted and nothing is announced.
-function Order_holdForStock(PaymentReference $reference, string $reason = '')
+// The customer's payment cleared but the order cannot be completed: the stock is
+// gone, or the order was cancelled while they were paying. It is neither paid nor
+// failed: it waits as payment_review, untouched by fulfilment and settlement. If
+// only the stock was the problem, the same callback completes it once stock
+// returns; a cancelled order is never completed and is refunded by hand.
+// Nothing is deducted and nothing is announced.
+function Order_holdForReview(PaymentReference $reference, string $reason = '')
 {
         $held = db_query(
             "UPDATE orders SET status = ? WHERE reference = ? AND status IN (?, ?)",
@@ -159,7 +194,7 @@ function Order_holdForStock(PaymentReference $reference, string $reason = '')
         )->rowCount() === 1;
 
         if ($held){
-            error_log("Order {$reference->value()} is on payment review, payment received but stock unavailable: {$reason}");
+            error_log("Order {$reference->value()} is on payment review, payment received but the order cannot be completed: {$reason}");
         }
 
         return Order_findByReference($reference);
@@ -243,7 +278,7 @@ function Order_paymentStatuses()
         return [
             'pending' => 'Pending payment',
             'paid' => 'Paid',
-            'payment_review' => 'Payment received, stock unavailable',
+            'payment_review' => 'Payment received, order on hold',
             'failed' => 'Failed',
         ];
     }

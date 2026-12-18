@@ -42,7 +42,8 @@ if ($worker) {
         $mode == 'complete' ? Checkout_complete($reference) : Order_markPaid($reference);
         echo "OK\n";
     } catch (Exception $e) {
-        echo ($e->getCode() == Order_stockShortageCode() ? 'SHORT' : 'ERROR ' . $e->getMessage()) . "\n";
+        $held = in_array($e->getCode(), [Order_stockShortageCode(), Order_cancelledCode()], true);
+        echo ($held ? 'HELD' : 'ERROR ' . $e->getMessage()) . "\n";
     }
     exit(0);
 }
@@ -95,7 +96,7 @@ function testCustomer(): array
     );
 }
 
-function makeOrder(array $lines, string $method = 'paystack'): string
+function makeOrder(array $lines, string $method = 'paystack', bool $guest = false): string
 {
     $user = testCustomer();
     $items = [];
@@ -106,7 +107,7 @@ function makeOrder(array $lines, string $method = 'paystack'): string
     }
     $reference = new PaymentReference(generate_reference('ORDER'));
     Order_place([
-        'user_id' => (int) $user['id'],
+        'user_id' => $guest ? null : (int) $user['id'],
         'name' => $user['name'],
         'email' => $user['email'] ?: 'stock-test@example.test',
         'phone' => $user['phone'],
@@ -116,14 +117,27 @@ function makeOrder(array $lines, string $method = 'paystack'): string
     return $reference->value();
 }
 
-function shortage(callable $run): ?Exception
+function shortage(callable $run, int $code = 0): ?Exception
 {
     try {
         $run();
     } catch (Exception $e) {
-        return $e->getCode() == Order_stockShortageCode() ? $e : null;
+        return $e->getCode() == ($code ?: Order_stockShortageCode()) ? $e : null;
     }
     return null;
+}
+
+function cancelOrder(string $reference): void
+{
+    db_query("UPDATE orders SET fulfillment_status = ? WHERE reference = ?", ['cancelled', $reference]);
+}
+
+function Checkout_complete_quiet(string $reference): void
+{
+    try {
+        Checkout_complete(new PaymentReference($reference));
+    } catch (Exception $e) {
+    }
 }
 
 function race(array $jobs): array
@@ -213,7 +227,7 @@ $wallet = makeProduct(1);
 $user = testCustomer();
 db_query("UPDATE users SET wallet_balance = 50000 WHERE id = ?", [(int) $user['id']]);
 $before = (float) Wallet_balance((int) $user['id']);
-$reference = new PaymentReference(generate_reference('ORDER'));
+$ordersBefore = (int) db_fetch("SELECT COUNT(*) AS c FROM orders")['c'];
 $threw = false;
 try {
     $opened = db_begin_transaction();
@@ -236,6 +250,7 @@ try {
 expect('wallet sale with a shortage is refused', $threw);
 expect('wallet sale with a shortage does not debit the wallet', (float) Wallet_balance((int) $user['id']) == $before);
 expect('wallet sale with a shortage leaves stock alone', stockOf((int) $wallet['id']) == 1);
+expect('wallet sale with a shortage leaves no order behind', (int) db_fetch("SELECT COUNT(*) AS c FROM orders")['c'] == $ordersBefore);
 
 // 9. Pay later: the first instalment clears but the stock is gone. The plan is cancelled,
 // the instalment goes back to the wallet, and the order is never paid.
@@ -255,6 +270,115 @@ expect('pay later with a shortage: the plan is cancelled so no more instalments 
 expect('pay later with a shortage: what was paid is back in the wallet', abs((float) Wallet_balance((int) $ada['id']) - $before) < 0.01);
 expect('pay later with a shortage: the order is not paid', statusOf($ref) != 'paid');
 expect('pay later with a shortage: no stock is taken', stockOf((int) $credit['id']) == 1);
+
+
+// 10. A sold out product (zero stock) is refused the same way.
+$none = makeProduct(0);
+$ref = makeOrder([[$none, 1]]);
+expect('sold out product: refused, never paid, stock stays zero', shortage(fn () => Order_markPaid(new PaymentReference($ref))) !== null && statusOf($ref) != 'paid' && stockOf((int) $none['id']) == 0);
+
+// 11. Cancelled orders are never claimable, however late the payment arrives.
+$c1 = makeProduct(5);
+$ref = makeOrder([[$c1, 2]]);
+cancelOrder($ref);
+expect('cancelled order: marking paid is refused', shortage(fn () => Order_markPaid(new PaymentReference($ref)), Order_cancelledCode()) !== null);
+expect('cancelled order: it is not paid and no stock is taken', statusOf($ref) != 'paid' && stockOf((int) $c1['id']) == 5);
+$error = shortage(fn () => Checkout_complete(new PaymentReference($ref)), Order_cancelledCode());
+expect('cancelled order: a late card callback tells the customer it was cancelled and the payment is held', $error !== null && stripos($error->getMessage(), 'cancelled') !== false && statusOf($ref) == 'payment_review');
+Checkout_complete_quiet($ref);
+expect('cancelled order: repeated callbacks never complete it', statusOf($ref) == 'payment_review' && stockOf((int) $c1['id']) == 5);
+expect('cancelled order: no settlement or paid event exists for it', (int) db_fetch("SELECT COUNT(*) AS c FROM merchant_settlements WHERE order_id = (SELECT id FROM orders WHERE reference = ?)", [$ref])['c'] == 0);
+$ref2 = makeOrder([[$c1, 1]]);
+db_query("UPDATE orders SET status = 'cancelled' WHERE reference = ?", [$ref2]);
+Checkout_complete_quiet($ref2);
+expect('an order whose payment status is cancelled stays cancelled', statusOf($ref2) == 'cancelled' && stockOf((int) $c1['id']) == 5);
+$ref3 = makeOrder([[$c1, 1]]);
+Order_markPaid(new PaymentReference($ref3));
+cancelOrder($ref3);
+Order_markPaid(new PaymentReference($ref3));
+expect('a paid order cancelled afterwards is not charged stock again', statusOf($ref3) == 'paid' && stockOf((int) $c1['id']) == 4);
+
+// 12. Only card orders are completed by a gateway callback.
+$d1 = makeProduct(5);
+$ref = makeOrder([[$d1, 1]], 'bnpl');
+db_query("UPDATE orders SET status = 'failed' WHERE reference = ?", [$ref]);
+Checkout_complete_quiet($ref);
+expect('a dropped Pay later order cannot be paid through the card callback', statusOf($ref) == 'failed' && stockOf((int) $d1['id']) == 5);
+
+// 13. Keeping the card can never stop a paid order being confirmed.
+if (db_connect()->getAttribute(PDO::ATTR_DRIVER_NAME) == 'sqlite') {
+    $e1 = makeProduct(3);
+    $ref = makeOrder([[$e1, 1]]);
+    db_query("CREATE TRIGGER stock_test_refuse_card BEFORE INSERT ON payment_authorizations BEGIN SELECT RAISE(ABORT, 'simulated duplicate card'); END");
+    $before = (int) db_fetch("SELECT COUNT(*) AS c FROM payment_authorizations")['c'];
+    $row = null;
+    try {
+        $row = Checkout_complete(new PaymentReference($ref));
+    } catch (Exception $e) {
+        $row = null;
+    }
+    db_query("DROP TRIGGER stock_test_refuse_card");
+    expect('a card that cannot be saved does not stop the order being confirmed', $row !== null && statusOf($ref) == 'paid' && stockOf((int) $e1['id']) == 2);
+}
+
+// 14. A card order with no stock: guests and repeated or simultaneous callbacks.
+$g = makeProduct(0);
+$ref = makeOrder([[$g, 1]], 'paystack', true);
+$error = shortage(fn () => Checkout_complete(new PaymentReference($ref)));
+expect('guest card order with no stock is held and its reference is given for the refund', $error !== null && strpos($error->getMessage(), $ref) !== false && statusOf($ref) == 'payment_review');
+$h = makeProduct(0);
+$ref = makeOrder([[$h, 1]]);
+$results = race([['complete', $ref], ['complete', $ref], ['complete', $ref]]);
+expect('simultaneous callbacks on a held order all end cleanly', count(array_filter($results, fn ($r) => $r != 'HELD')) == 0, implode(',', $results));
+expect('and it stays on payment review with nothing taken', statusOf($ref) == 'payment_review' && stockOf((int) $h['id']) == 0);
+db_query("UPDATE products SET stock = 1 WHERE id = ?", [(int) $h['id']]);
+$results = race([['complete', $ref], ['complete', $ref], ['complete', $ref]]);
+expect('stock returns: simultaneous callbacks complete it once', statusOf($ref) == 'paid' && stockOf((int) $h['id']) == 0, implode(',', $results));
+
+// 15. Pay later, success: the first instalment releases the order and activates the plan.
+$ok = makeProduct(3);
+db_query("UPDATE products SET price = 10000 WHERE id = ?", [(int) $ok['id']]);
+$ok = Product_findById((int) $ok['id']);
+$ada = testCustomer();
+db_query("UPDATE users SET wallet_balance = 100000 WHERE id = ?", [(int) $ada['id']]);
+$ref = makeOrder([[$ok, 1]], 'bnpl');
+$order = Order_findByReference(new PaymentReference($ref));
+$plan = Bnpl_start((int) $order['id'], (int) $ada['id'], (float) $order['total'], Bnpl_defaultChoice());
+$result = Bnpl_collectFirst($plan);
+$plan = Bnpl_findPlan((int) $plan['id']);
+expect('pay later with stock: the order is paid and stock taken once', $result['status'] == 'paid' && statusOf($ref) == 'paid' && stockOf((int) $ok['id']) == 2);
+expect('pay later with stock: the plan is active', $plan['status'] == 'active');
+
+// 16. Pay later, repeat after a shortage: still one refund, never active.
+$sold = makeProduct(1);
+db_query("UPDATE products SET price = 10000 WHERE id = ?", [(int) $sold['id']]);
+$sold = Product_findById((int) $sold['id']);
+$ref = makeOrder([[$sold, 2]], 'bnpl');
+$order = Order_findByReference(new PaymentReference($ref));
+$before = (float) Wallet_balance((int) $ada['id']);
+$plan = Bnpl_start((int) $order['id'], (int) $ada['id'], (float) $order['total'], Bnpl_defaultChoice());
+Bnpl_collectFirst($plan);
+$first = db_fetch("SELECT * FROM bnpl_installments WHERE plan_id = ? AND position = 1", [(int) $plan['id']]);
+$afterRefund = (float) Wallet_balance((int) $ada['id']);
+expect('pay later shortage: the instalment no longer reads as paid', $first['status'] == 'refunded', (string) $first['status']);
+expect('pay later shortage: the plan is cancelled and nothing is left to collect', Bnpl_findPlan((int) $plan['id'])['status'] == 'cancelled' && (int) db_fetch("SELECT COUNT(*) AS c FROM bnpl_installments JOIN bnpl_plans ON bnpl_plans.id = bnpl_installments.plan_id WHERE bnpl_plans.order_id = ? AND bnpl_plans.status = 'active'", [(int) $order['id']])['c'] == 0);
+// A repeated callback for the same payment must not refund it again.
+Bnpl_settle(Bnpl_findInstallment((int) $first['id']), 'paystack', Bnpl_attemptReference($first['reference'], (int) $first['attempts']));
+Bnpl_settle(Bnpl_findInstallment((int) $first['id']), 'paystack', Bnpl_attemptReference($first['reference'], (int) $first['attempts']));
+expect('pay later shortage: repeated callbacks refund exactly once', abs((float) Wallet_balance((int) $ada['id']) - $afterRefund) < 0.01 && abs($afterRefund - $before) < 0.01, "before {$before}, after {$afterRefund}, now " . Wallet_balance((int) $ada['id']));
+expect('pay later shortage: the refund exists once in the wallet ledger', (int) db_fetch("SELECT COUNT(*) AS c FROM wallet_transactions WHERE type = 'refund' AND reference LIKE ?", ['REFUND-' . Bnpl_attemptReference($first['reference'], (int) $first['attempts']) . '%'])['c'] == 1);
+
+// 17. Pay later on an order cancelled while the customer was paying: refunded, plan dropped.
+$cp = makeProduct(5);
+db_query("UPDATE products SET price = 10000 WHERE id = ?", [(int) $cp['id']]);
+$cp = Product_findById((int) $cp['id']);
+$ref = makeOrder([[$cp, 1]], 'bnpl');
+cancelOrder($ref);
+$order = Order_findByReference(new PaymentReference($ref));
+$before = (float) Wallet_balance((int) $ada['id']);
+$plan = Bnpl_start((int) $order['id'], (int) $ada['id'], (float) $order['total'], Bnpl_defaultChoice());
+$result = Bnpl_collectFirst($plan);
+expect('pay later on a cancelled order: refused, refunded, never paid', $result['status'] == 'failed' && statusOf($ref) != 'paid' && abs((float) Wallet_balance((int) $ada['id']) - $before) < 0.01 && stockOf((int) $cp['id']) == 5);
 
 echo $failures === 0 ? "\nAll stock integrity checks passed\n" : "\n{$failures} stock integrity check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

@@ -60,11 +60,11 @@ $signedIn = User_id() > 0;
 
         <?php if ($order['status'] == 'payment_review'): ?>
             <p class="mt-3 mb-0 text-sm text-foreground">
-                Your payment went through, but an item sold out before we could reserve it. Nothing has been
-                shipped and the order is not confirmed. Contact
+                Your payment was received, but this order is not confirmed and nothing will be shipped yet. Either an
+                item sold out before we could reserve it or the order was cancelled while you were paying. Contact
                 <a class="font-bold text-primary underline" href="<?php echo url('/support'); ?>">support</a>
-                with reference <?php echo htmlspecialchars($order['reference']); ?> to be refunded or to have it
-                completed when stock returns.
+                with reference <?php echo htmlspecialchars($order['reference']); ?> to be refunded or, if it was a
+                sell-out, to have it completed when stock returns.
             </p>
         <?php endif; ?>
     </div>
