@@ -189,7 +189,24 @@ function Checkout_complete(PaymentReference $reference)
         PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
     }
 
-    $row = Order_markPaid($reference);
+    // The money has cleared, so a stock shortage here is not a failed payment.
+    // The order is held for review (nothing deducted, nothing shipped) and the
+    // customer is told so. The same callback completes it if stock comes back.
+    try {
+        $row = Order_markPaid($reference);
+    } catch (Exception $e) {
+        if ($e->getCode() != Order_stockShortageCode()) {
+            throw $e;
+        }
+
+        Order_holdForStock($reference, $e->getMessage());
+
+        throw new Exception(
+            "Your payment went through, but " . $e->getMessage() . ". We have not confirmed or shipped this order and it is on hold under reference "
+                . $reference->value() . ". Contact support with that reference to be refunded or to have it completed when stock returns.",
+            Order_stockShortageCode()
+        );
+    }
 
     Cart_clear();
 

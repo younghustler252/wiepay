@@ -545,6 +545,16 @@ function Bnpl_settle(array $installment, string $channel, string $paymentReferen
     ));
 
     $plan = Bnpl_activate($plan);
+
+    if ($plan['status'] == 'cancelled') {
+        return [
+            'status' => 'failed',
+            'reason' => 'An item in this order ran out of stock, so the plan was cancelled and your payment is back in your wallet',
+            'installment' => $installment,
+            'plan' => $plan,
+        ];
+    }
+
     $plan = Bnpl_revive($plan);
     $plan = Bnpl_settleWhenComplete($plan);
 
@@ -605,7 +615,56 @@ function Bnpl_activate(array $plan)
     $row = Order_findById((int) $plan['order_id']);
 
     if ($row !== null && $row['status'] != 'paid') {
-        Order_markPaid(new PaymentReference($row['reference']));
+        try {
+            Order_markPaid(new PaymentReference($row['reference']));
+        } catch (Exception $e) {
+            if ($e->getCode() != Order_stockShortageCode()) {
+                throw $e;
+            }
+
+            return Bnpl_cancelForStock($plan, $row);
+        }
+    }
+
+    return Bnpl_findPlan((int) $plan['id']);
+}
+
+// The first instalment cleared but the goods are gone. Nothing can be shipped,
+// so the plan is cancelled (the job only collects active plans) and what was
+// paid goes back to the customer's wallet, the same way a payment against an
+// already cancelled plan is returned.
+function Bnpl_cancelForStock(array $plan, array $order)
+{
+    $opened = db_begin_transaction();
+    try {
+        $cancelled = db_query(
+            "UPDATE bnpl_plans SET status = ? WHERE id = ? AND status = ?",
+            ['cancelled', (int) $plan['id'], 'active']
+        )->rowCount() === 1;
+
+        if ($cancelled) {
+            foreach (Bnpl_installments((int) $plan['id']) as $installment) {
+                if ($installment['status'] == 'paid') {
+                    Wallet_credit(
+                        (int) $plan['user_id'],
+                        new PositiveMoney((float) $installment['amount']),
+                        new PaymentReference('REFUND-STOCK-' . $installment['reference']),
+                        'refund'
+                    );
+                }
+            }
+
+            Order_markFailed(new PaymentReference($order['reference']));
+        }
+
+        if ($opened) {
+            db_commit();
+        }
+    } catch (Exception $e) {
+        if ($opened) {
+            db_rollback();
+        }
+        throw $e;
     }
 
     return Bnpl_findPlan((int) $plan['id']);

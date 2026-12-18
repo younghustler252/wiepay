@@ -61,6 +61,23 @@ function Order_place(array $customer, array $items, float $total, string $paymen
         return $id;
     }
 
+// The code carried by the exception Order_markPaid throws when stock cannot be
+// taken, so callers can tell "not enough stock" from any other failure.
+function Order_stockShortageCode()
+{
+        return 409;
+    }
+
+// An order becomes paid only when every line's stock has really been taken.
+//
+// The status change and the stock deductions are one transaction. The status
+// update is the claim: only the request whose UPDATE moves the order out of an
+// unpaid state goes on to take stock and announce the payment, so a repeated
+// or simultaneous callback finds nothing to claim and changes nothing. Each
+// deduction is conditional on stock being there, and a line that cannot be
+// taken throws and rolls the claim and every earlier line back, so a shortage
+// can never leave a paid order behind. Callers that already hold the customer's
+// money (a gateway payment) catch the exception and use Order_holdForStock.
 function Order_markPaid(PaymentReference $reference)
 {
         $order = Order_findByReference($reference);
@@ -73,15 +90,33 @@ function Order_markPaid(PaymentReference $reference)
             return $order;
         }
 
+        $claimed = false;
         $opened = db_begin_transaction();
         try {
-            db_query("UPDATE orders SET status = ? WHERE reference = ?", ['paid', $reference->value()]);
+            $claimed = db_query(
+                "UPDATE orders SET status = ? WHERE reference = ? AND status <> ?",
+                ['paid', $reference->value(), 'paid']
+            )->rowCount() === 1;
 
-            foreach (Order_items((int) $order['id']) as $item){
-                db_query(
-                    "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
-                    [(int) $item['quantity'], (int) $item['product_id'], (int) $item['quantity']]
-                );
+            if ($claimed){
+                $items = Order_items((int) $order['id']);
+
+                // A fixed order keeps two checkouts that share products from
+                // waiting on each other's rows.
+                usort($items, function ($left, $right) {
+                    return (int) $left['product_id'] <=> (int) $right['product_id'];
+                });
+
+                foreach ($items as $item){
+                    $taken = db_query(
+                        "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                        [(int) $item['quantity'], (int) $item['product_id'], (int) $item['quantity']]
+                    )->rowCount() === 1;
+
+                    if (!$taken){
+                        throw new Exception($item['name'] . " does not have enough stock left", Order_stockShortageCode());
+                    }
+                }
             }
 
             if ($opened){
@@ -96,6 +131,11 @@ function Order_markPaid(PaymentReference $reference)
 
         $order = Order_findByReference($reference);
 
+        // Somebody else completed it while this request was waiting.
+        if (!$claimed){
+            return $order;
+        }
+
         do_action(new OrderPaidHook(
             (int) $order['id'],
             (string) $order['email'],
@@ -105,6 +145,24 @@ function Order_markPaid(PaymentReference $reference)
         ));
 
         return $order;
+    }
+
+// The customer's payment cleared but the stock is gone. The order is neither
+// paid nor failed: it waits as payment_review, untouched by fulfilment and
+// settlement, until stock returns (the same callback then completes it) or
+// someone refunds it. Nothing is deducted and nothing is announced.
+function Order_holdForStock(PaymentReference $reference, string $reason = '')
+{
+        $held = db_query(
+            "UPDATE orders SET status = ? WHERE reference = ? AND status IN (?, ?)",
+            ['payment_review', $reference->value(), 'pending', 'failed']
+        )->rowCount() === 1;
+
+        if ($held){
+            error_log("Order {$reference->value()} is on payment review, payment received but stock unavailable: {$reason}");
+        }
+
+        return Order_findByReference($reference);
     }
 
 function Order_markFailed(PaymentReference $reference)
@@ -185,6 +243,7 @@ function Order_paymentStatuses()
         return [
             'pending' => 'Pending payment',
             'paid' => 'Paid',
+            'payment_review' => 'Payment received, stock unavailable',
             'failed' => 'Failed',
         ];
     }
