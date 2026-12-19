@@ -117,6 +117,21 @@ function makeOrder(array $lines, string $method = 'paystack', bool $guest = fals
     return $reference->value();
 }
 
+function cannotFulfil(string $reference): bool
+{
+    $order = Order_findByReference(new PaymentReference($reference));
+    $admin = db_fetch("SELECT id FROM users ORDER BY id LIMIT 1");
+    foreach (['processing', 'out_for_delivery', 'delivered'] as $step) {
+        try {
+            Order_updateFulfillment((int) $order['id'], $step, (int) $admin['id']);
+            return false;
+        } catch (Exception $e) {
+        }
+    }
+
+    return true;
+}
+
 function shortage(callable $run, int $code = 0): ?Exception
 {
     try {
@@ -194,6 +209,8 @@ $error = shortage(fn () => Checkout_complete(new PaymentReference($ref)));
 expect('payment received but stock short: customer is told clearly', $error !== null && stripos($error->getMessage(), 'stock') !== false);
 expect('payment received but stock short: order is held for review', statusOf($ref) == 'payment_review');
 expect('payment received but stock short: no stock taken', stockOf((int) $low['id']) == 1);
+expect('payment received but stock short: staff cannot move it into fulfilment', cannotFulfil($ref));
+expect('payment received but stock short: customers see it as on hold, not preparing', Order_annotateForDisplay(Order_findByReference(new PaymentReference($ref)))['customer_label'] == 'On hold');
 expect('held order has no settlement and no fulfilment', (int) db_fetch("SELECT COUNT(*) AS c FROM merchant_settlements WHERE order_id = (SELECT id FROM orders WHERE reference = ?)", [$ref])['c'] == 0);
 
 // 5. Recoverable: once stock is back, the same callback completes it exactly once.
@@ -283,6 +300,7 @@ $ref = makeOrder([[$c1, 2]]);
 cancelOrder($ref);
 expect('cancelled order: marking paid is refused', shortage(fn () => Order_markPaid(new PaymentReference($ref)), Order_cancelledCode()) !== null);
 expect('cancelled order: it is not paid and no stock is taken', statusOf($ref) != 'paid' && stockOf((int) $c1['id']) == 5);
+expect('cancelled order: staff cannot move it into fulfilment', cannotFulfil($ref));
 $error = shortage(fn () => Checkout_complete(new PaymentReference($ref)), Order_cancelledCode());
 expect('cancelled order: a late card callback tells the customer it was cancelled and the payment is held', $error !== null && stripos($error->getMessage(), 'cancelled') !== false && statusOf($ref) == 'payment_review');
 Checkout_complete_quiet($ref);
@@ -361,6 +379,7 @@ Bnpl_collectFirst($plan);
 $first = db_fetch("SELECT * FROM bnpl_installments WHERE plan_id = ? AND position = 1", [(int) $plan['id']]);
 $afterRefund = (float) Wallet_balance((int) $ada['id']);
 expect('pay later shortage: the instalment no longer reads as paid', $first['status'] == 'refunded', (string) $first['status']);
+expect('pay later shortage: the order cannot be fulfilled', cannotFulfil($ref));
 expect('pay later shortage: the plan is cancelled and nothing is left to collect', Bnpl_findPlan((int) $plan['id'])['status'] == 'cancelled' && (int) db_fetch("SELECT COUNT(*) AS c FROM bnpl_installments JOIN bnpl_plans ON bnpl_plans.id = bnpl_installments.plan_id WHERE bnpl_plans.order_id = ? AND bnpl_plans.status = 'active'", [(int) $order['id']])['c'] == 0);
 // A repeated callback for the same payment must not refund it again.
 Bnpl_settle(Bnpl_findInstallment((int) $first['id']), 'paystack', Bnpl_attemptReference($first['reference'], (int) $first['attempts']));
@@ -379,6 +398,36 @@ $before = (float) Wallet_balance((int) $ada['id']);
 $plan = Bnpl_start((int) $order['id'], (int) $ada['id'], (float) $order['total'], Bnpl_defaultChoice());
 $result = Bnpl_collectFirst($plan);
 expect('pay later on a cancelled order: refused, refunded, never paid', $result['status'] == 'failed' && statusOf($ref) != 'paid' && abs((float) Wallet_balance((int) $ada['id']) - $before) < 0.01 && stockOf((int) $cp['id']) == 5);
+
+
+// 18. A first-instalment callback that stops part way is finished by the next delivery.
+if (db_connect()->getAttribute(PDO::ATTR_DRIVER_NAME) == 'sqlite') {
+    $stuck = makeProduct(1);
+    db_query("UPDATE products SET price = 10000 WHERE id = ?", [(int) $stuck['id']]);
+    $stuck = Product_findById((int) $stuck['id']);
+    $ref = makeOrder([[$stuck, 2]], 'bnpl');
+    $order = Order_findByReference(new PaymentReference($ref));
+    $before = (float) Wallet_balance((int) $ada['id']);
+    $plan = Bnpl_start((int) $order['id'], (int) $ada['id'], (float) $order['total'], Bnpl_defaultChoice());
+    $first = db_fetch("SELECT * FROM bnpl_installments WHERE plan_id = ? AND position = 1", [(int) $plan['id']]);
+    db_query("UPDATE bnpl_installments SET attempts = 1 WHERE id = ?", [(int) $first['id']]);
+    $attempt = Bnpl_attemptReference($first['reference'], 1);
+    // Fail the very last step of the refund transaction.
+    db_query("CREATE TRIGGER stock_test_fail_refund BEFORE UPDATE ON orders WHEN NEW.status = 'failed' BEGIN SELECT RAISE(ABORT, 'forced failure'); END");
+    $broke = false;
+    try {
+        Bnpl_confirmPaystackPayment(new PaymentReference($attempt));
+    } catch (Exception $e) {
+        $broke = true;
+    }
+    db_query("DROP TRIGGER stock_test_fail_refund");
+    $afterBreak = db_fetch("SELECT status FROM bnpl_installments WHERE id = ?", [(int) $first['id']])['status'];
+    expect('a failure inside the refund undoes all of it (no refund, plan not cancelled)', $broke && Bnpl_findPlan((int) $plan['id'])['status'] == 'pending' && abs((float) Wallet_balance((int) $ada['id']) - $before) < 0.01 && (int) db_fetch("SELECT COUNT(*) AS c FROM wallet_transactions WHERE reference = ?", ['REFUND-' . $attempt])['c'] == 0, $afterBreak);
+    $again = Bnpl_confirmPaystackPayment(new PaymentReference($attempt));
+    expect('the next delivery of the same callback finishes it: failed, plan cancelled, instalment refunded', $again['status'] == 'failed' && Bnpl_findPlan((int) $plan['id'])['status'] == 'cancelled' && db_fetch("SELECT status FROM bnpl_installments WHERE id = ?", [(int) $first['id']])['status'] == 'refunded');
+    Bnpl_confirmPaystackPayment(new PaymentReference($attempt));
+    expect('and a further delivery changes nothing: exactly one refund, order never paid, stock untouched', (int) db_fetch("SELECT COUNT(*) AS c FROM wallet_transactions WHERE reference = ?", ['REFUND-' . $attempt])['c'] == 1 && abs((float) Wallet_balance((int) $ada['id']) - ($before + (float) $first['amount'])) < 0.01 && statusOf($ref) != 'paid' && stockOf((int) $stuck['id']) == 1);
+}
 
 echo $failures === 0 ? "\nAll stock integrity checks passed\n" : "\n{$failures} stock integrity check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

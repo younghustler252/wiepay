@@ -73,6 +73,13 @@ function Order_cancelledCode()
         return 410;
     }
 
+// A locking read reads the latest committed row instead of the transaction's
+// snapshot. SQLite serialises writers, has no such clause and does not need one.
+function Order_lockingRead()
+{
+        return db_connect()->getAttribute(PDO::ATTR_DRIVER_NAME) == 'sqlite' ? '' : ' FOR UPDATE';
+    }
+
 // The payment states a payment may move to paid. Anything else (a cancelled
 // order, a paid one) is never claimable, however late a callback arrives.
 function Order_claimableStatuses()
@@ -154,10 +161,13 @@ function Order_markPaid(PaymentReference $reference)
             throw $e;
         }
 
-        $current = Order_findByReference($reference);
-
         if (!$claimed){
-            // Somebody else completed it while this request was waiting.
+            // Somebody else completed it while this request was waiting. When this
+            // call runs inside a caller's transaction MySQL keeps showing the
+            // snapshot taken at the start of it, so the order is read again with a
+            // locking read, which sees what the winner committed.
+            $current = db_fetch("SELECT * FROM orders WHERE reference = ?" . Order_lockingRead(), [$reference->value()]);
+
             if ($current['status'] == 'paid'){
                 return $current;
             }
@@ -168,6 +178,8 @@ function Order_markPaid(PaymentReference $reference)
 
             throw new Exception("That order cannot be paid for in its current state");
         }
+
+        $current = Order_findByReference($reference);
 
         do_action(new OrderPaidHook(
             (int) $current['id'],
@@ -311,6 +323,11 @@ function Order_annotateForDisplay(array $order)
         $order['customer_label'] = $fulfillment == 'unassigned'
             ? 'Preparing'
             : $order['fulfillment_label'];
+
+        // A held order is not being prepared: it is waiting on staff.
+        if ($payment == 'payment_review'){
+            $order['customer_label'] = 'On hold';
+        }
 
         return $order;
     }
