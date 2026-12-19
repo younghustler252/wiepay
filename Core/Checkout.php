@@ -169,6 +169,12 @@ function Checkout_complete(PaymentReference $reference)
         return $row;
     }
 
+    // Only a card order is confirmed by a gateway callback. A Pay later order
+    // dropped with its plan, or a wallet sale, is never paid by one.
+    if ($row['payment_method'] != 'paystack') {
+        throw new Exception("That order is not paid for by card");
+    }
+
     $payment = Paystack_verify($reference);
 
     if (!$payment['success']) {
@@ -185,11 +191,44 @@ function Checkout_complete(PaymentReference $reference)
     // A card the customer let us keep is worth holding on to: it is what a
     // later instalment, or any other payment taken while they are away, is
     // charged against. A guest checkout has no account to keep it against.
+    // Keeping the card is a convenience and must never stand between a customer
+    // who has paid and their order: two callbacks arriving together can both try
+    // to save the same card, and the loser would otherwise fail before the order
+    // was confirmed.
     if ($row['user_id'] !== null && !empty($payment['authorization'])) {
-        PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
+        try {
+            PaymentAuthorization_remember((int) $row['user_id'], Paystack_email((string) $row['email'], (string) $row['phone']), $payment['authorization']);
+        } catch (Exception $e) {
+            error_log("Card for order {$row['reference']} could not be kept: " . $e->getMessage());
+        }
     }
 
-    $row = Order_markPaid($reference);
+    // The money has cleared, so a stock shortage or a cancelled order here is
+    // not a failed payment. The order is held for review (nothing deducted,
+    // shipped or confirmed) and the customer is told so. If only stock was
+    // short, the same callback completes the order once stock comes back.
+    try {
+        $row = Order_markPaid($reference);
+    } catch (Exception $e) {
+        $code = $e->getCode();
+
+        if ($code != Order_stockShortageCode() && $code != Order_cancelledCode()) {
+            throw $e;
+        }
+
+        Order_holdForReview($reference, $e->getMessage());
+
+        $why = $code == Order_cancelledCode()
+            ? "this order had been cancelled, so it was not placed"
+            : $e->getMessage() . ", so we could not confirm it";
+
+        throw new Exception(
+            "Your payment was received, but " . $why . ". The order is not confirmed and nothing will be shipped. It is on hold under reference "
+                . $reference->value() . ". Contact support with that reference to be refunded"
+                . ($code == Order_cancelledCode() ? "." : " or to have it completed when stock returns."),
+            $code
+        );
+    }
 
     Cart_clear();
 

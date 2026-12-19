@@ -459,6 +459,20 @@ function Bnpl_confirmPaystackPayment(PaymentReference $reference)
     }
 
     if ($installment['status'] == 'paid') {
+        // A callback that stopped part way (a crash, a lock timeout) can leave the
+        // first payment recorded with its plan never released. Delivering the
+        // callback again finishes that: releasing is safe to repeat, because the
+        // order claim and the plan claim each succeed only once.
+        if ($plan['status'] == 'pending') {
+            $plan = Bnpl_activate($plan);
+
+            if ($plan['status'] == 'cancelled') {
+                return Bnpl_unreleasedResult(Bnpl_findInstallment((int) $installment['id']), $plan);
+            }
+
+            $installment = Bnpl_findInstallment((int) $installment['id']);
+        }
+
         return [
             'status' => 'paid',
             'channel' => $installment['channel'],
@@ -484,8 +498,13 @@ function Bnpl_confirmPaystackPayment(PaymentReference $reference)
 
     $account = User_findById((int) $plan['user_id']);
 
+    // Keeping the card must never stop a paid instalment being recorded.
     if ($account !== null && !empty($payment['authorization'])) {
-        PaymentAuthorization_remember((int) $plan['user_id'], Paystack_email((string) $account['email'], $account['phone']), $payment['authorization']);
+        try {
+            PaymentAuthorization_remember((int) $plan['user_id'], Paystack_email((string) $account['email'], $account['phone']), $payment['authorization']);
+        } catch (Exception $e) {
+            error_log("Card for plan {$plan['id']} could not be kept: " . $e->getMessage());
+        }
     }
 
     return Bnpl_settle($installment, 'paystack', $reference->value());
@@ -545,6 +564,11 @@ function Bnpl_settle(array $installment, string $channel, string $paymentReferen
     ));
 
     $plan = Bnpl_activate($plan);
+
+    if ($plan['status'] == 'cancelled') {
+        return Bnpl_unreleasedResult(Bnpl_findInstallment((int) $installment['id']), $plan);
+    }
+
     $plan = Bnpl_revive($plan);
     $plan = Bnpl_settleWhenComplete($plan);
 
@@ -600,18 +624,102 @@ function Bnpl_activate(array $plan)
         return $plan;
     }
 
-    db_query("UPDATE bnpl_plans SET status = ? WHERE id = ? AND status = ?", ['active', (int) $plan['id'], 'pending']);
-
     $row = Order_findById((int) $plan['order_id']);
 
-    if ($row !== null && $row['status'] != 'paid') {
-        Order_markPaid(new PaymentReference($row['reference']));
+    // Releasing the order and activating the plan happen together, and the order
+    // goes first: a plan only becomes active (and collectable) once its order has
+    // really been released, so a stock shortage can never leave an active plan
+    // behind.
+    $opened = db_begin_transaction();
+    try {
+        if ($row !== null && $row['status'] != 'paid') {
+            Order_markPaid(new PaymentReference($row['reference']));
+        }
+
+        db_query("UPDATE bnpl_plans SET status = ? WHERE id = ? AND status = ?", ['active', (int) $plan['id'], 'pending']);
+
+        if ($opened) {
+            db_commit();
+        }
+    } catch (Exception $e) {
+        if ($opened) {
+            db_rollback();
+        }
+
+        $code = $e->getCode();
+
+        if ($row !== null && ($code == Order_stockShortageCode() || $code == Order_cancelledCode())) {
+            return Bnpl_cancelUnreleasable($plan, $row);
+        }
+
+        throw $e;
     }
 
     return Bnpl_findPlan((int) $plan['id']);
 }
 
-// A plan that was given up on and is then paid against is back in good// standing, so the job resumes collecting what is left of it.
+function Bnpl_unreleasedResult(array $installment, array $plan)
+{
+    return [
+        'status' => 'failed',
+        'reason' => 'Something in your order sold out or was cancelled while your payment was being confirmed, so the order was not placed. Your payment is now in your wallet.',
+        'installment' => $installment,
+        'plan' => $plan,
+    ];
+}
+
+// The first instalment cleared but the order cannot be released: the goods sold
+// out or the order was cancelled. Nothing is shipped, so the plan is cancelled
+// (the job only collects active plans) and what was paid goes back to the
+// customer's wallet. The plan change is the claim, so the refund happens once; it
+// uses the reference Bnpl_refundCancelled uses, so a repeated callback for the
+// same payment finds it already credited. The instalment is marked refunded so it
+// never reads as paid again.
+function Bnpl_cancelUnreleasable(array $plan, array $order)
+{
+    $opened = db_begin_transaction();
+    try {
+        // The customer's row first, as Bnpl_settle and Bnpl_cancelPlan take it, so
+        // this never waits on the plan while a settle waits on the wallet.
+        db_query("UPDATE users SET wallet_balance = wallet_balance WHERE id = ?", [(int) $plan['user_id']]);
+
+        $cancelled = db_query(
+            "UPDATE bnpl_plans SET status = ? WHERE id = ? AND status IN (?, ?)",
+            ['cancelled', (int) $plan['id'], 'pending', 'active']
+        )->rowCount() === 1;
+
+        if ($cancelled) {
+            foreach (Bnpl_installments((int) $plan['id']) as $installment) {
+                if ($installment['status'] != 'paid') {
+                    continue;
+                }
+
+                Wallet_credit(
+                    (int) $plan['user_id'],
+                    new PositiveMoney((float) $installment['amount']),
+                    new PaymentReference('REFUND-' . Bnpl_attemptReference($installment['reference'], (int) $installment['attempts'])),
+                    'refund'
+                );
+
+                db_query("UPDATE bnpl_installments SET status = ? WHERE id = ? AND status = ?", ['refunded', (int) $installment['id'], 'paid']);
+            }
+
+            Order_markFailed(new PaymentReference($order['reference']));
+        }
+
+        if ($opened) {
+            db_commit();
+        }
+    } catch (Exception $e) {
+        if ($opened) {
+            db_rollback();
+        }
+        throw $e;
+    }
+
+    return Bnpl_findPlan((int) $plan['id']);
+}
+
 function Bnpl_revive(array $plan)
 {
     if ($plan['status'] != 'defaulted' || Bnpl_outstanding((int) $plan['id']) <= 0.009) {

@@ -17,6 +17,7 @@ fe_start($data);
 $statusLook = [
     'paid' => ['icon' => 'fa-circle-check', 'tile' => 'bg-success-soft text-success', 'title' => 'Payment received'],
     'pending' => ['icon' => 'fa-clock', 'tile' => 'bg-warning-soft text-warning-foreground', 'title' => 'Waiting for payment'],
+    'payment_review' => ['icon' => 'fa-clock', 'tile' => 'bg-warning-soft text-warning-foreground', 'title' => 'Payment received, order on hold'],
     'failed' => ['icon' => 'fa-circle-xmark', 'tile' => 'bg-destructive/10 text-destructive', 'title' => 'Payment failed'],
     'cancelled' => ['icon' => 'fa-circle-xmark', 'tile' => 'bg-destructive/10 text-destructive', 'title' => 'Order cancelled'],
 ];
@@ -54,6 +55,16 @@ $signedIn = User_id() > 0;
             <p class="mt-3 mb-0 text-sm text-foreground">
                 This order is waiting on payment. If you closed the payment page you can start again from your
                 <a class="font-bold text-primary underline" href="<?php echo url('/cart'); ?>">cart</a>.
+            </p>
+        <?php endif; ?>
+
+        <?php if ($order['status'] == 'payment_review'): ?>
+            <p class="mt-3 mb-0 text-sm text-foreground">
+                Your payment was received, but this order is not confirmed and nothing will be shipped yet. Either an
+                item sold out before we could reserve it or the order was cancelled while you were paying. Contact
+                <a class="font-bold text-primary underline" href="<?php echo url('/support'); ?>">support</a>
+                with reference <?php echo htmlspecialchars($order['reference']); ?> to be refunded or, if it was a
+                sell-out, to have it completed when stock returns.
             </p>
         <?php endif; ?>
     </div>
